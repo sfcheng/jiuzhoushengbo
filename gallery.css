@@ -1,0 +1,98 @@
+/* Leave room for the full menu when a campaign can be resumed. */
+@media(max-height:800px){
+ .intro .menu{margin-top:4vh;gap:11px}
+ .intro .menu button{height:clamp(40px,6.5vh,52px);padding-block:4px}
+}
+@media(max-height:540px){
+ .intro{padding-bottom:0}
+ .intro h1{font-size:13vh;margin-block:5px}
+ .intro .menu{gap:7px;margin-top:3vh}
+ .intro .menu button{height:9vh;font-size:16px;padding-block:0}
+ .intro .overline,.intro p{display:none}
+}
+#heroGallery{
+ --space:clamp(12px,4vw,90px);
+ width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;
+ background:#102325;color:var(--paper);font:20px var(--kai);
+ display:grid;grid-template-rows:clamp(60px,9vh,98px) minmax(0,1fr) auto;
+ overflow:hidden;isolation:isolate;
+}
+#heroGallery::before,#heroGallery::after{content:"";position:absolute;inset:0;z-index:-1}
+#heroGallery::after{
+ background:linear-gradient(0deg,#07191ced 0%,#0b232388 30%,transparent 75%,#071919b8),
+ radial-gradient(ellipse at 50% 38%,#779480b3,#173739d9 51%,#0c2124f5 93%);
+}
+#heroGallery header{
+ position:relative;display:flex;align-items:center;justify-content:space-between;
+ padding:0 var(--space);border-bottom:1px solid var(--line);background:#081a1b91;
+}
+#heroGallery h2{font-size:clamp(24px,3vw,40px);letter-spacing:.12em;color:#f3d9a3}
+.galleryBack{color:#f6dfa9;font-size:20px;padding:7px 0}
+.gallerySwitch{display:flex;position:absolute;left:50%;transform:translateX(-50%);height:100%}
+.gallerySwitch button{padding-inline:clamp(12px,2.3vw,48px);color:#bebea9;white-space:nowrap;letter-spacing:.08em}
+.gallerySwitch [aria-pressed=true]{color:#ffdf9b;background:linear-gradient(transparent,#b7904c33);box-shadow:0 2px #f3ca7b}
+.galleryRoom{position:relative;overflow:hidden;isolation:isolate}
+.galleryStage,.galleryArt{position:absolute;inset:0}
+.galleryHalo{
+ position:absolute;left:50%;top:50%;width:min(58vh,65vw);aspect-ratio:1;transform:translate(-50%,-50%);
+ border:1px solid #f3d38577;box-shadow:0 0 0 6px #0000,0 0 0 7px #fbdf9340,inset 0 0 60px #ffc37621;
+ border-radius:50%;background:radial-gradient(circle,#ffeac047,transparent 70%);
+}
+.galleryStage canvas{position:relative;display:block;touch-action:none;cursor:grab;mask-image:linear-gradient(#000 85%,transparent)}
+.galleryStage.whole canvas{mask-image:none}
+.galleryStage canvas:active{cursor:grabbing}
+.galleryLegend{position:absolute;left:11vw;top:39%;transform:translateY(-50%);text-shadow:0 2px 9px #0f1f1c;pointer-events:none}
+.galleryLegend div{display:flex;gap:11px;align-items:center;letter-spacing:.25em;color:#ffe5b3}
+.galleryLegend h3{font-size:clamp(48px,5.4vw,99px);margin:16px 0 8px;letter-spacing:.04em}
+.galleryLegend p{letter-spacing:.25em;color:#e1c896;display:flex;align-items:center;gap:12px}
+.galleryLegend p:before{content:"";width:34px;height:1px;background:currentColor}
+.galleryTools{position:absolute;top:50%;transform:translateY(-50%);right:var(--space);display:grid;gap:8px;width:94px}
+.galleryTools div{display:flex;gap:5px}
+.galleryTools button{background:#0a2729bd;color:#f3d79f;border:1px solid var(--line);padding:8px 0;flex:1;font-size:18px}
+.galleryTools button:hover{background:#3a5147}
+.galleryHint{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);color:#efe3c3;white-space:nowrap;pointer-events:none;font:14px "Microsoft Yahei",sans-serif;text-shadow:0 1px 3px #071413}
+#heroGallery nav{
+ display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:clamp(7px,1.4vw,30px);
+ margin:auto auto 3.5vh;width:min(89vw,137vh,1480px);border-top:1px solid var(--line);padding-top:2.5vh
+}
+#heroGallery nav button{display:block;position:relative;border:1px solid #af9568;box-shadow:0 5px 15px #01111499}
+#heroGallery nav canvas{display:block;width:100%;filter:brightness(.79) saturate(.8)}
+#heroGallery nav button:is(:hover,[aria-pressed=true]) canvas{filter:none}
+#heroGallery nav button[aria-pressed=true]{outline:1px solid #ecc576;outline-offset:4px;border-color:#ffe6a2;box-shadow:0 0 22px #e6bd6a70}
+#heroGallery nav button[aria-pressed=true]:before{content:"";position:absolute;z-index:1;top:-7px;left:50%;width:10px;height:10px;background:#ffe19b;transform:translateX(-50%) rotate(45deg);box-shadow:0 0 0 2px #644f2c}
+#heroGallery nav span{position:absolute;inset:auto 0 0;padding:13% 0 3%;letter-spacing:.09em;font:clamp(16px,2vw,32px) var(--brush);text-shadow:0 1px 3px #081512;background:linear-gradient(transparent,#111c21e8)}
+.artMode :is(.galleryStage,.galleryTools,.galleryLegend,.galleryHint){display:none}
+.galleryArt{display:grid;place-items:center;container-type:size;overflow:auto}
+.galleryArt>div{display:flex;width:min(92cqw,90cqh * var(--ratio));box-shadow:0 0 0 3px #142826,0 0 0 4px #c7a66c,0 15px 50px #0513109c}
+.galleryArt canvas{display:block;width:33.333%}
+@media(max-width:900px){
+ .galleryLegend{left:5vw}
+ .galleryLegend h3{font-size:5.6vw}
+ .galleryTools{width:76px}
+ #heroGallery nav{width:min(92vw,128vh)}
+}
+@media(max-aspect-ratio:4/5){
+ #heroGallery{grid-template-rows:55px minmax(0,1fr) auto;font-size:16px}
+ #heroGallery h2{font-size:19px;letter-spacing:0}
+ .gallerySwitch button{font-size:15px;letter-spacing:0;padding-inline:7px}
+ .galleryBack{font-size:16px}
+ .galleryLegend{top:4%;transform:none;display:flex;align-items:center;gap:12px}
+ .galleryLegend h3{font-size:26px;margin:0}
+ .galleryLegend p{display:none}
+ .galleryTools{display:flex;top:auto;bottom:6px;left:50%;transform:translateX(-50%);width:min(94%,380px);gap:6px}
+ .galleryTools div{flex:1.5}
+ .galleryTools button{font-size:15px}
+ .galleryHint{display:none}
+ .galleryStage{inset:8% 0 42px}
+ #heroGallery nav{width:min(86vw,54vh);grid-template-columns:repeat(3,1fr);margin-bottom:2vh;padding-top:1.6vh;gap:11px}
+ #heroGallery nav span{font-size:19px}
+ .galleryArt>div{flex-direction:column;width:min(80vw,45vh);margin-block:12px}
+ .galleryArt canvas{width:100%}
+}
+@media(max-height:540px){
+ #heroGallery{grid-template-rows:43px minmax(0,1fr) auto;font-size:16px}
+ .galleryTools{gap:3px}
+ .galleryTools button{padding:4px 0;font-size:15px}
+ .galleryHint{display:none}
+ #heroGallery nav span{font-size:16px}
+}

@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="《九州神魔录》国风 3D 回合制策略游戏设计定稿。独立地图名录、攻城与歼敌、城建经济、六派兵谱、探索宝物与试玩标准。">
+<title>九州神魔录 · 游戏设计书</title>
+<style>
+:root{--paper:#faf8f1;--ink:#192f2c;--text:#303e39;--sub:#59665f;--red:#a33722;--jade:#16584e;--tan:#85622c;--line:#d6d2c3;--pale:#e9eee6;--wash:#f2eee2;--serif:"Songti SC","STSong","SimSun","Noto Serif CJK SC",serif;--kai:"STKaiti","KaiTi","Kaiti SC","FangSong",var(--serif);--sans:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif}
+*{box-sizing:border-box}html{scroll-padding-top:24px}body{margin:0;color:var(--text);background:var(--paper);font:16px/1.83 var(--sans);text-rendering:optimizeLegibility}::selection{color:white;background:var(--jade)}a{color:var(--jade);text-underline-offset:4px}button{font:inherit;cursor:pointer;color:inherit;background:none;border:0;padding:0}button:focus-visible,a:focus-visible{outline:3px solid #c07027;outline-offset:3px}h1,h2,h3,h4,p,ul,dl,blockquote,figure{margin:0}p+p{margin-top:.78em}strong,b{color:var(--ink);font-weight:650}em{color:var(--red);font-style:normal;font-weight:bold}h1,h2,h3,h4{color:var(--ink);line-height:1.35;text-wrap:balance}h2,h3,h4{font-family:var(--serif)}h2{font-size:clamp(29px,3vw,40px);letter-spacing:.035em}h3{margin:30px 0 10px;font-size:22px}h4{font-size:19px}small,.small,figcaption{color:var(--sub);font-size:14px;line-height:1.75}p,td,th,dd{overflow-wrap:anywhere}p,li,dd{text-wrap:pretty}.jump{position:absolute;top:-100px;padding:.4em 1em;background:white}.jump:focus{top:4px;z-index:10}
+.book{width:min(1260px,94%);margin:auto;display:grid;grid-template-columns:212px minmax(0,1fr);column-gap:clamp(40px,5vw,88px)}
+aside{position:sticky;top:0;height:100vh;height:100dvh;padding:46px 26px 28px 0;border-right:1px solid var(--line);display:flex;flex-direction:column;overflow:auto;scrollbar-width:thin}aside a{text-decoration:none}.brand{display:flex;gap:10px;align-items:center;font:700 22px/1.3 var(--kai);letter-spacing:.04em;color:var(--ink)}.seal{font:600 15px/1.09 var(--kai);text-align:center;letter-spacing:.06em;padding:5px;background:var(--red);color:#fff9e9;border:1px solid var(--red);box-shadow:inset 0 0 0 2px var(--paper);border-radius:3px;display:inline-block;flex:none}.brand .seal{font-size:16px;writing-mode:vertical-rl;letter-spacing:.09em}
+.index{display:flex;align-items:center;gap:12px;margin:42px 0 16px;font:14px var(--serif);color:var(--tan);letter-spacing:.27em}.index:after{content:"";height:1px;flex:1;background:var(--line)}nav{display:flex;flex-flow:column;gap:5px}nav a{display:flex;align-items:center;gap:15px;padding:9px 11px;font-size:15px;color:var(--sub);border-left:2px solid transparent;white-space:nowrap}nav a span,.folio{font:normal 15px/1.5 Georgia,serif;font-variant-numeric:tabular-nums;letter-spacing:.065em;color:var(--tan)}nav a:hover,.tools button:hover{color:var(--red)}nav a[aria-current]{color:var(--red);background:var(--wash);border-color:var(--red);font-weight:bold}
+.tools{margin-top:auto;padding-top:38px;font-size:13px;color:var(--sub)}.tools button{display:block;letter-spacing:.08em;border:1px solid #b7bcab;padding:8px 16px;font-size:14px;width:100%;color:var(--jade);margin-bottom:14px}.tools span{display:block;text-align:center}main{min-width:0;padding-right:1.7vw}
+section{padding:53px 0 61px;border-top:1px solid #abae9d}section:first-child{border:0;padding-top:44px}.mast,.cap{display:flex;justify-content:space-between;align-items:center;gap:1em;color:var(--tan);font-size:13px;letter-spacing:.16em}.mast{border-top:3px double var(--ink);border-bottom:1px solid var(--line);padding:12px 0}.cap{margin-bottom:15px;color:var(--red);font-weight:600}.cap .folio{font-size:14px;font-weight:400;color:var(--sub)}.titleline{display:flex;align-items:center;gap:17px;margin:41px 0 15px}.titleline .seal{font-size:clamp(15px,1.8vw,21px);padding:7px}h1{font:600 clamp(56px,6.4vw,95px)/1.12 var(--kai);letter-spacing:.065em}.saying{font:600 clamp(21px,2.06vw,29px)/1.6 var(--serif);letter-spacing:.04em;color:var(--jade)}.intro{max-width:51em;margin-top:17px;font-size:17px;line-height:1.9}.intro b{color:var(--jade)}
+.stats{margin:30px 0 33px;display:grid;grid-template-columns:repeat(4,1fr);padding:18px 0;border-block:1px solid var(--line)}.stats div{display:flex;align-items:baseline;justify-content:center;gap:9px;border-right:1px solid var(--line);line-height:1.4}.stats div:last-child{border:0}.stats dt{font-size:14px;color:var(--sub)}.stats dd{margin:0;order:-1;font:normal 34px/1.3 Georgia,serif;color:var(--red)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px 34px}.grid p{margin-top:6px}.grid h3{font-size:21px}.box,.ink{padding:19px 24px;margin-top:24px}.box{border-left:3px solid var(--jade);background:var(--pale)}.box b:first-child{color:var(--jade)}.ink{background:var(--ink);color:#f6f3e7}.ink h3,.ink b{color:#f7dfaa}.ink h3,.box h3{margin:0 0 8px}.ink .small{color:#d9e3d8}.note,figcaption{margin-top:10px;color:var(--sub);font-size:14px}.rulelist{margin-top:18px}.rulelist>div{display:grid;grid-template-columns:116px minmax(0,1fr);border-top:1px solid var(--line);padding:13px 0;gap:16px}.rulelist dt{font-weight:600;color:var(--jade)}dd{margin:0}.rulelist>div:last-child{border-bottom:1px solid var(--line)}.seq{display:flex;align-items:baseline;gap:12px}.seq i{font:italic 24px Georgia;color:var(--red)}
+table{width:100%;border-spacing:0;margin:16px 0 0;line-height:1.68;font-size:15px;text-align:left;font-variant-numeric:tabular-nums}caption{text-align:left;color:var(--sub);font-size:14px;margin-bottom:8px}td,th{padding:11px 13px;vertical-align:top;border-bottom:1px solid var(--line)}thead th{background:#e9e8dd;color:var(--ink);font-weight:600;border-top:1px solid #bebcab;letter-spacing:.04em;font-size:14px;vertical-align:middle}tbody th{font-weight:600;color:var(--jade);min-width:6.1em}tbody tr:hover{background:#f1f0e7}.wide{min-width:9em}.price{white-space:nowrap}.compact td,.compact th{padding:8px 12px}.picks{display:none}.js .picks{display:flex;gap:0;align-items:stretch;margin:23px 0 18px;flex-wrap:wrap;border-bottom:1px solid #b1bbae}.picks button{font-weight:600;flex:1;padding:12px 7px;line-height:1.5;min-width:75px;color:var(--jade);letter-spacing:.06em}.picks button:hover{background:var(--pale)}.picks button[aria-pressed=true]{color:var(--paper);background:var(--jade)}.picktitle{font-size:14px;margin-top:24px;color:var(--sub)}.js .picktitle+.picks{margin-top:7px}.js .switchable:not(.shown){display:none}.route{background:var(--wash);padding:19px 23px;margin:12px 0}.route h4{margin-bottom:9px;color:var(--red)}.route p+p{margin-top:6px}.route strong{color:var(--jade)}.counter{font-size:18px;font-family:var(--serif);font-weight:bold;color:var(--jade)}
+.army{margin:26px 0 38px}.army h3{margin:0;display:flex;align-items:baseline;gap:15px;color:var(--ink);font:700 30px/1.4 var(--kai)}.army h3 span{color:var(--tan);font:normal 15px/1.5 var(--sans);letter-spacing:.045em}.army .art{margin-top:12px}.army .art b{color:var(--red)}.army td:first-child,.army th:first-child{width:8%;min-width:0;text-align:center;font-family:var(--serif)}.army th:nth-child(2){width:20%}.army th:nth-child(3){width:15%}.army td:nth-child(3){white-space:nowrap}.ranged{color:var(--red);font-weight:bold}.army .small{margin-top:12px}.army .small b{color:var(--jade)}.army .small b:not(:first-child){margin-left:1em}.foot{padding:21px 0 50px;border-top:3px double var(--ink);display:flex;justify-content:space-between;color:var(--sub);font-size:14px;letter-spacing:.06em}
+@media(max-width:1020px){.book{grid-template-columns:162px minmax(0,1fr);column-gap:30px;width:95%}aside{padding-right:13px}.brand{font-size:19px}nav a{gap:9px;padding-left:6px}main{padding-right:0}.stats dd{font-size:29px}.stats div{gap:5px}.stats dt{font-size:13px}}
+@media(max-height:740px) and (min-width:861px){aside{padding-top:25px}.index{margin:22px 0 10px}nav{gap:2px}nav a{padding-block:6px}.tools{padding-top:20px}}
+@media(max-width:860px){html{scroll-padding-top:61px}.book{display:block;width:auto}aside{height:auto;z-index:4;background:var(--paper);border:0;border-bottom:1px solid var(--line);padding:0;overflow:visible}.brand,.tools,.index{display:none}nav{flex-direction:row;gap:5px;overflow-x:auto;padding:0 4%;scrollbar-width:thin}nav a{gap:7px;padding:12px 10px;border-left:0;border-bottom:2px solid transparent;font-size:14px}nav a span{font-size:12px}main{width:91%;margin:auto}section:first-child{padding-top:24px}.stats dt{font-size:14px}}
+@media(max-width:620px){body{font-size:15px;line-height:1.8}main{width:90%}section{padding:36px 0 40px}section:first-child{padding-top:18px}.cap,.mast{font-size:12px;letter-spacing:.08em}.titleline{gap:9px;margin:28px 0 14px}.titleline .seal{font-size:13px;padding:5px}h1{font-size:clamp(37px,12.8vw,64px);letter-spacing:.045em}.saying{font-size:19px}.intro{font-size:16px}.stats{grid-template-columns:1fr 1fr;row-gap:10px;margin:21px 0 24px;padding:12px 0}.stats div:nth-child(2){border:0}.stats dd{font-size:26px}h2{font-size:27px}h3{font-size:20px;margin-top:24px}.grid{display:block}.rulelist>div{display:block;padding:12px 0}.rulelist dt{margin-bottom:3px}.box,.ink,.route{padding:14px 16px}.picks button{padding:10px 3px;min-width:30%;font-size:15px}.army{margin-top:18px}.army h3{font-size:24px;gap:10px;flex-wrap:wrap}.army h3 span{font-size:14px}table,thead th{font-size:14px;line-height:1.6}td,th,.compact td,.compact th{padding:9px 5px}tbody th{min-width:4.75em}.price{white-space:normal}.wide{min-width:5.1em}.army td,.army th{padding:9px 3px}.army td:first-child,.army th:first-child{width:6%}.army th:nth-child(2){width:21%}.army th:nth-child(3){width:16%}.army td:nth-child(3){white-space:normal}.army .small b:not(:first-child){display:block;margin:5px 0 0}.stack thead{display:none}.stack,.stack tbody,.stack tr,.stack th,.stack td{display:block}.stack tr{padding:10px 0;border-top:1px solid var(--line)}.stack th,.stack td{padding:2px 0;border:0}.stack td:before{content:attr(data-label);color:var(--tan);font-size:13px;margin-right:9px}.stack th{font-size:16px}.foot{font-size:12px}.folio{letter-spacing:0}}
+@page{size:A4;margin:15mm 16mm 14mm}
+@media print{
+*{print-color-adjust:exact;-webkit-print-color-adjust:exact}body{font:10.5pt/1.55 var(--sans);background:white}.book,main{width:100%;display:block;padding:0;margin:0}aside,.foot,.jump,.js .picks,.picktitle{display:none!important}section,section:first-child{padding:0;border:0;break-before:page}section:first-child{break-before:auto}.cap{border-bottom:1px solid var(--line);padding:0 0 7pt;margin-bottom:10pt}.mast,.cap,.cap .folio{font-size:9pt}.titleline{margin:25pt 0 12pt}h1{font-size:52pt}.saying{font-size:17pt}h2{font-size:21pt}h3,.grid h3{font-size:14pt;margin:15pt 0 5pt}h4{font-size:12pt}.intro{font-size:11pt;line-height:1.65;margin-top:8pt}.stats{padding:10pt 0;margin:16pt 0}.stats dd{font-size:21pt}.stats dt{font-size:10pt}.small,.note,small,figcaption{font-size:9pt;line-height:1.5}.note,figcaption{margin-top:6pt}.box,.ink,.route{padding:10pt 13pt;margin:10pt 0;break-inside:avoid}.js .switchable{display:block!important}.rulelist{margin-top:10pt}.rulelist>div{padding:7pt 0;grid-template-columns:78pt 1fr;break-inside:avoid}.grid{gap:12pt 20pt}
+table,.compact{font-size:9.7pt;line-height:1.5;margin-top:8pt}th,td,.compact th,.compact td{padding:5pt 7pt}thead th{font-size:9.3pt}tr,h2,h3{break-inside:avoid}h2,h3{break-after:avoid}.army{margin:12pt 0 0;break-inside:avoid}.army h3{font-size:16pt}.army h3 span{font-size:10pt}.army .art,.army .small{margin-top:5pt}.army .art{font-size:10pt}.army table{margin-top:6pt;font-size:9.5pt}.army td,.army th{padding:4pt 6pt}.army+.army{margin-top:20pt}.pair+.pair{break-before:page;padding-top:1pt}.pair+.pair:before{content:"九州神魔录　 /　六派兵谱　　　　　　　　　　　　　　　　　　　　卷七　续";display:block;padding-bottom:8pt;color:var(--red);font:10pt var(--serif);border-bottom:1px solid var(--line)}.army .small b:not(:first-child){margin-left:5pt}#loot table{font-size:9.5pt}#loot td,#loot th{padding:4pt 6pt}.counter{font-size:11pt}
+}
+
+#catalog th button{font-weight:bold;color:var(--jade);text-decoration:underline;text-decoration-style:dotted;text-underline-offset:5px}
+#catalog tbody tr:has([aria-pressed=true]){background:var(--pale)}
+#catalog th button[aria-pressed=true]{color:var(--red);text-decoration-style:solid}
+#catalog td:nth-child(2){white-space:nowrap;color:var(--sub);font-size:.93em}
+#inspect h4{margin-bottom:6px}
+#inspect{scroll-margin-top:10px}
+#catalog tr[hidden]{display:none}
+#catalog th:first-child{min-width:7.2em}
+#catalog tr td:last-child{width:38%}
+@media(max-width:620px){#catalog tr td:last-child{width:auto}#filters button{min-width:19%;letter-spacing:0;font-size:14px}#catalog tr:has([aria-pressed=true]){padding-left:10px}}
+@media print{#catalog tr[hidden]{display:table-row!important}#catalog th button,#catalog th button[aria-pressed=true]{text-decoration:none;color:var(--jade)}#catalog tbody tr:has([aria-pressed=true]){background:transparent}#inspect{display:none}#atlas .intro{font-size:10.5pt}#atlas td,#atlas th{padding:6pt}#catalog td:nth-child(2){white-space:nowrap}#catalog{font-size:9.4pt}#catalog th:first-child{min-width:6.5em}.stack,.stack thead,.stack tbody,.stack tr,.stack th,.stack td{box-sizing:border-box}}
+
+#mapPreview td{background:var(--wash);padding:15px 18px;white-space:normal;width:auto}
+#mapPreview p{margin-top:4px}
+#mapPreview td:before{display:none}
+#mapPreview b{color:var(--jade)}
+@media print{#catalog #mapPreview,#catalog #mapPreview[hidden]{display:none!important}}
+@media print{#town td,#town th{padding:4pt 5pt}#town h3{margin-top:11pt}#npc td,#npc th{padding:4pt 6pt}#catalog th,#catalog td{padding:4pt 5pt}#catalog tr td:last-child{width:34%}}
+@media screen and (max-width:620px){#mapPreview td{width:auto!important;white-space:normal}}
+</style>
+</head>
+<body>
+<a class="jump" href="#brief">跳至正文</a>
+<div class="book">
+<aside aria-label="卷目导航">
+<a class="brand" href="#brief"><span class="seal">九州</span>神魔录</a>
+<div class="index">全卷目录</div>
+<nav aria-label="章节"><a href="#brief" aria-current="location"><span>01</span>一局怎么玩</a><a href="#atlas"><span>02</span>地图名录</a><a href="#map"><span>03</span>行军与攻城</a><a href="#npc"><span>04</span>五派如何行动</a><a href="#town"><span>05</span>城池与招募</a><a href="#battle"><span>06</span>战棋与英雄</a><a href="#forces"><span>07</span>六派兵谱</a><a href="#loot"><span>08</span>野外拾遗</a><a href="#test"><span>09</span>试玩与取舍</a></nav>
+<div class="tools"><button type="button" id="printBtn">打印全卷</button><span>含全部地图与六派兵谱</span></div>
+</aside>
+<main>
+<section id="brief" aria-labelledby="main-title">
+<div class="mast"><b>单机地图模式　/　国风 3D 回合策略</b><span>游戏设计书　/　定稿 1.2</span></div>
+<div class="titleline"><h1 id="main-title">九州神魔录</h1><span class="seal" aria-hidden="true">六派<br>争锋</span></div>
+<p class="saying">六派出征，最后留下的一派获胜。</p>
+<p class="intro">你执掌一派，另外五派由 AI 独立指挥，彼此也会开战。<b>其余五派全部覆灭，你就获胜。</b>每派从一座城出发，所有城池地位相同。只要还有一座城，就不会出局。无城但有英雄，可用七天夺城。无城也无英雄，立即出局。中立野怪可以绕过。</p>
+<dl class="stats"><div><dt>可选派系</dt><dd>6</dd></div><div><dt>基础兵种</dt><dd>42</dd></div><div><dt>常驻资源</dt><dd>6</dd></div><div><dt>随军上限</dt><dd>5 <small>队</small></dd></div></dl>
+<h2>一天，只做三个决定</h2>
+<dl class="rulelist">
+<div><dt>早晨 · 养兵</dt><dd>看收入，选今天唯一一项建设。花钱补足前排，还是攒下灵石，等高阶兵出山？</dd></div>
+<div><dt>白天 · 选路</dt><dd>英雄每天有六步。预览每条路要走几天、能捡到什么、敌人最早何时能赶到。绕路要有回报，抄近道也要值得。</dd></div>
+<div><dt>交锋 · 布阵</dt><dd>看见敌阵再选站位。让近卫护住射手，或者把路让给突袭队。确认战果、收兵过日，下一天接着走。</dd></div>
+</dl>
+<h3>从一张地图开始</h3>
+<p>点“地图模式”，从列表里选一张地图。再选派系和难度，确认开局。每张地图都是独立的一局，<b>一名玩家与五个独立的 NPC 势力</b>各自为战。所有地图和派系从第一次启动就能选。</p>
+<div class="box"><b>第一次玩，推荐青崖渡和武林。</b> 开局镜头停在起始城。点一下城外的路口预览路线，再点一次同一路口即可行军。想捡木材，就先点木材，再点一次确认。</div>
+<p class="note">设计定稿覆盖独立地图模式。战役另行设计。时长、数值和平衡目标均为首轮试玩基准，验证方法见卷九。</p>
+</section>
+<section id="atlas">
+<div class="cap"><span>卷二　/　地图名录</span><span class="folio">02 / 09</span></div>
+<h2>同样是小图，过桥和偷寨是两种打法</h2>
+<p class="intro">玩家直接点地图名，旁边就能看见尺寸、预计时长和争夺重点。<b>列表默认列出全部 12 张地图</b>，无需先选尺寸。每张图都有自己的尺寸、地形、城址和道路。</p>
+<div class="picktitle">点地图名查看开局思路。也可以按尺寸筛选。</div>
+<div class="picks" role="group" aria-label="可选尺寸筛选" id="filters"><button type="button" aria-pressed="true" data-size="全部">全部地图</button><button type="button" aria-pressed="false" data-size="小">小型图</button><button type="button" aria-pressed="false" data-size="中">中型图</button><button type="button" aria-pressed="false" data-size="大">大型图</button><button type="button" aria-pressed="false" data-size="超大">超大型图</button></div>
+<table id="catalog" class="compact stack"><thead><tr><th class="wide">地图名称</th><th>尺寸与时长</th><th>地形</th><th>开局选择</th></tr></thead><tbody>
+<tr data-size="小"><th scope="row"><button type="button" aria-controls="mapPreview" data-map="0" aria-pressed="true">青崖渡</button></th><td>小 · 20～30 分钟</td><td>三处石桥把两岸连在一起。</td><td>先抢渡口，或绕竹林摸到敌军背后。</td></tr>
+<tr data-size="小"><th scope="row"><button type="button" aria-controls="mapPreview" data-map="1" aria-pressed="false">松风六寨</button></th><td>小 · 20～30 分钟</td><td>六处山寨围成外环，寨后都有便道。</td><td>走外环突袭邻寨，避开内圈重兵。</td></tr>
+<tr data-size="小"><th scope="row"><button type="button" aria-controls="mapPreview" data-map="2" aria-pressed="false">赤沙驿</button></th><td>小 · 20～30 分钟</td><td>绿洲之间主路笔直，灵山都靠内圈。</td><td>争山驿，或沿沙脊先取玄铁。</td></tr>
+<tr data-size="中"><th scope="row"><button type="button" aria-controls="mapPreview" data-map="3" aria-pressed="false">云梦泽</button></th><td>中 · 35～50 分钟</td><td>湖岸分汊，两条堤道通往湖心。</td><td>从湖心截住敌军，或沿岸拿石料。</td></tr>
+<tr data-size="中"><th scope="row"><button type="button" aria-controls="mapPreview" data-map="4" aria-pressed="false">太行关</button></th><td>中 · 35～50 分钟</td><td>关口狭窄，两翼有穿山小道。</td><td>卡住正面关口，还是放开正面走侧路。</td></tr>
+<tr data-size="中"><th scope="row"><button type="button" aria-controls="mapPreview" data-map="5" aria-pressed="false">洛水故都</button></th><td>中 · 35～50 分钟</td><td>旧城三条长街互通，巷口藏有药圃。</td><td>趁两派交战，从侧巷绕到敌城。</td></tr>
+<tr data-size="大"><th scope="row"><button type="button" aria-controls="mapPreview" data-map="6" aria-pressed="false">蜀道连云</button></th><td>大 · 50～75 分钟</td><td>外圈栈道平缓，内圈山岭有多条险径。</td><td>抢驿道压缩回程，或沿栈道攻邻城。</td></tr>
+<tr data-size="大"><th scope="row"><button type="button" aria-controls="mapPreview" data-map="7" aria-pressed="false">东海列岛</button></th><td>大 · 50～75 分钟</td><td>六岛以固定渡船相连，航程计入步数。</td><td>走内海截击敌军，或沿外海跳岛。</td></tr>
+<tr data-size="大"><th scope="row"><button type="button" aria-controls="mapPreview" data-map="8" aria-pressed="false">朔北烽烟</button></th><td>大 · 50～75 分钟</td><td>关外平原开阔，废营与古战场成带分布。</td><td>先拿军需，或赶在邻派之前布防。</td></tr>
+<tr data-size="超大"><th scope="row"><button type="button" aria-controls="mapPreview" data-map="9" aria-pressed="false">九州山河</button></th><td>超大 · 75～100 分钟</td><td>三片大区各有两城，一条官道通往区外。</td><td>先灭近邻，或越境夹击远方强敌。</td></tr>
+<tr data-size="超大"><th scope="row"><button type="button" aria-controls="mapPreview" data-map="10" aria-pressed="false">归墟群岛</button></th><td>超大 · 75～100 分钟</td><td>内海航线交错，远岛藏有四件法宝。</td><td>绕岛换取法宝，或直接进内海。</td></tr>
+<tr data-size="超大"><th scope="row"><button type="button" aria-controls="mapPreview" data-map="11" aria-pressed="false">昆仑天阶</button></th><td>超大 · 75～100 分钟</td><td>六条山道上接三座云台，外层古道彼此相连。</td><td>守住最后一道山门，或沿古道换目标。</td></tr>
+<tr id="mapPreview" hidden><td colspan="4" aria-live="polite"><b></b><p></p></td></tr></tbody></table>
+<div class="box" id="inspect" aria-live="polite"><h4 id="inspectHead">青崖渡 · 小型图 · 20～30 分钟</h4><p id="inspectText">从第一个路口沿官道走六步正好到桥头。每座石桥旁都有一条多走两步的竹林路，红漆箱就在第三步。拿钱补兵，代价是把先手让给对岸。</p></div>
+<h3>选图页怎样让人少犹豫</h3>
+<p>地图名旁始终显示游玩时长，选中后展开路线特色和六派起点。选派系时高亮其固定出生地、邻近两派和出城道路。返回列表保留刚才的位置。读档独立于新开局，每张地图分别保留最近的自动存档。</p>
+<p class="note">地图不随难度重排。重复开局时，可在价值接近的宝物间调整落点，主路补给和关键岔路的奖励固定。玩家可换一个派系，从同一地图另一边重新判断局势。</p>
+</section>
+<section id="map">
+<div class="cap"><span>卷三　/　行军与攻城</span><span class="folio">03 / 09</span></div>
+<h2>失去最后一座城，还有七天翻盘</h2>
+<p class="intro">城池可以易主，一派可占多城。<b>攻下的城和起始城同样有效。</b>击败守军或进入无人防守的敌城，立即取得该城。地图公开各城归属，派系旗帜旁显示城池数量、英雄状态和无城时的剩余天数。</p>
+<h3>每日六步，出城先看路</h3>
+<p>每天玩家先行动，收兵后尚存的 NPC 依次行动，全部完成后才算日落。英雄每天恢复 6 步，余步不过夜。普通路面一格一步，可中途停留。英雄能看清周围 3 格，已探索地区保留地形，失去视野的敌军仅显示最后露面的位置和日期。进入敌军所在格就交战，获胜、拾取和进入空城都不额外扣步。</p>
+<table class="compact stack"><thead><tr><th>尺寸</th><th>地表格数</th><th>路口至腹地</th><th>相邻城池间</th><th>山驿省步</th><th>目标时长</th></tr></thead><tbody>
+<tr><th>小</th><td>24 × 24</td><td>6 步</td><td>15 步</td><td>3 步</td><td>20～30 分钟</td></tr><tr><th>中</th><td>36 × 36</td><td>9 步</td><td>18 步</td><td>3 步</td><td>35～50 分钟</td></tr><tr><th>大</th><td>48 × 48</td><td>15 步</td><td>24 步</td><td>6 步</td><td>50～75 分钟</td></tr><tr><th>超大</th><td>64 × 64</td><td>21 步</td><td>30 步</td><td>9 步</td><td>75～100 分钟</td></tr>
+</tbody></table>
+<p class="note">表中为无加成的路线基准。从各城出发走 6 步到第一个路口。把第 3 步的木材堆设为目标可得 3 木材，再走 3 步到路口。进腹地可穿越渡口、湖心或山道，也可沿外路直攻邻城。渡船自动接驳。预计时长仅供选图参考，对局没有天数限制。</p>
+<h3>一座灵山，两种用法</h3>
+<p>从各城路口通往腹地的主路旁有一座灵山。多走两步、打赢守军，便能免费选择用途。灵山易主时重选。</p>
+<div class="grid">
+<div><h4>开山驿 · 快速回防</h4><p>本方往返这段主路，每趟按上表节省步数。从任一端出发时定价，途中易主也能按原价走完。</p></div>
+<div><h4>聚灵脉 · 培养精锐</h4><p>从下个清晨起每天多得 1 灵石。主路仍走原程。可以同时招六阶兵、为圣地存灵石。</p></div>
+</div>
+<h3>玩家与 NPC 遵守同一套出局规则</h3>
+<dl class="rulelist">
+<div><dt>至少一城</dt><dd>无论英雄是否在场，派系继续存续。即使失去起始城，只要还占着别的城，就不会开始倒计时。</dd></div>
+<div><dt>无城有英雄</dt><dd>失去最后一城的次日为第 1 天。连续无城满 7 天，在第 7 天日落时出局。期间占领任意城，倒计时立即清零。再次失去最后一城，重新计算完整的 7 天。</dd></div>
+<div><dt>无城无英雄</dt><dd>立即出局，不等日落。每次战斗或城池易主，先结算城池归属和英雄去留，再判定出局。只要玩家还在场，最后一个敌对派系出局即获胜。</dd></div>
+</dl>
+<div class="box"><b>例　只剩最后一天。</b> 第 5 日失去最后一城，英雄在外。第 6 日开始计时，第 12 日日落前仍可抢下任意一城。若第 12 日夺城后当日又丢城，英雄仍在，则第 13 日重新算第 1 天。若无城时英雄战败，当场出局。</div>
+</section>
+<section id="npc">
+<div class="cap"><span>卷四　/　五派如何行动</span><span class="folio">04 / 09</span></div>
+<h2>让五个对手，各有各的算盘</h2>
+<p class="intro">这是单人游戏。玩家选定一个派系后，另外五派各自管理城池、六种物资、兵源和英雄。它们彼此会夺山、攻城，也会为保存实力主动让路。<b>目标选择只看局势，评分里没有“人类玩家”这一项。</b></p>
+<h3>每次行动前，NPC 先回答三个问题</h3>
+<dl class="rulelist">
+<div><dt>还有几座城？</dt><dd>无城时先算期限内能赶到哪些城，优先攻打有把握拿下的目标。有城时优先保护最后一座城，其他城按路程和守军实力决定是否回援。</dd></div>
+<div><dt>先打谁？</dt><dd>拦截正要夺城的无城英雄，或攻击防守薄弱的敌城。若对手来不及夺城，守住通路就好。目标覆灭后立即改道。</dd></div>
+<div><dt>要带谁去？</dt><dd>需要守狭口就多招前排，发现敌方远程多就补突进。缺资源就把对应的物品设为目标。当天整军后执行，遭遇新威胁再改道。</dd></div>
+</dl>
+<h3>局势相近时，由派系性格决定</h3>
+<table class="compact stack"><thead><tr><th>派系</th><th>地图上可观察的偏好</th><th>玩家能抓住的机会</th></tr></thead><tbody>
+<tr><th>佛门</th><td>早建医馆，倾向守在渡口。</td><td>从外圈切入，逼它离开隘口。</td></tr>
+<tr><th>道门</th><td>优先聚灵脉，攒六阶兵。</td><td>趁它攻山时切入后方。</td></tr>
+<tr><th>武林</th><td>早开讲武堂，偏好保护远射队。</td><td>借障碍分隔盾手与射手。</td></tr>
+<tr><th>妖族</th><td>盯住交战双方放空的后方。</td><td>保留山驿，诱它跑远再回防。</td></tr>
+<tr><th>兽族</th><td>常开山驿，突袭最近的空城。</td><td>预先堵住近路，迫它改线。</td></tr>
+<tr><th>冥府</th><td>喜欢接近刚打过一场的残军。</td><td>用未上阵的兵替换伤员再接战。</td></tr>
+</tbody></table>
+<div class="box"><b>只打断玩家关心的事。</b> NPC 之间的战斗按同一套规则快速结算，不逐场播放。敌军攻城或袭击玩家部队时进入战棋。次日晨报最多三条，优先报告最后一城受威胁、附近敌军动向和派系覆灭。</div>
+<p class="note">默认难度“行旅”只推演当天，首局推荐。进阶“弈者”会预判次日回防。两档都不加钱、不加兵、不读迷雾内的部队。存活的 NPC 按起点顺时针行动，每天轮换先后。</p><h3>一则晨报，两种解法</h3><p>“兽族已经连续六天无城。它的英雄正在东桥，离你的河口城只有四步。”你可以主动拦截，也可以增援河口城，守到日落。若兽族临时改道夺下冥府的空城，它就能继续参战。</p>
+</section><section id="town">
+<div class="cap"><span>卷五　/　城池与招募</span><span class="folio">05 / 09</span></div>
+<h2>六种资源，分三次认识</h2>
+<p class="intro">任意一座城都能维持六种资源供给。<b>要招兵，看钱粮。要盖楼，看木石。想要精锐，再比较玄铁与灵石。</b> 顶栏按这三对排列，选中建筑或兵种时只点亮所需项目。粮草只在招募时扣一次，没有每日口粮和断粮惩罚。</p>
+<table class="compact stack"><thead><tr><th>资源</th><th>开局</th><th>有城时收入</th><th>用途与野外来源</th></tr></thead><tbody>
+<tr><th>铜钱</th><td>1,200</td><td>每天 500</td><td>建造和招兵共用。古道钱堆、宝箱能补缺口。</td></tr>
+<tr><th>粮草</th><td>12</td><td>每天 8</td><td>决定招兵规模。农庄旁的粮袋能让新一批兵尽早出城。</td></tr>
+<tr><th>木材</th><td>4</td><td>每天 1</td><td>市集用木较多。林地有木材堆。</td></tr>
+<tr><th>石料</th><td>2</td><td>每天 1</td><td>医馆和圣地用石较多。山脚有石堆。</td></tr>
+<tr><th>玄铁</th><td>1</td><td>每 3 日补 1（第 3 日起）</td><td>建大殿，招五阶和七阶。古战场可拾取。</td></tr>
+<tr><th>灵石</th><td>1</td><td>每 3 日补 1（第 3 日起）</td><td>建圣地，招六阶和七阶。灵山可稳定增产。</td></tr>
+</tbody></table>
+<p class="note">每派统一管理资源、建筑和兵源，多城不重复结算。无城期间保留库存和建设进度，暂停城池收入、兵源补充、建设与招募。占领任意城后恢复，下一次整军时照常结算。</p>
+<h3>每日整军时最多建一项，建完即生效</h3>
+<table class="stack compact"><thead><tr><th>建筑</th><th>一次造价</th><th>条件和作用</th></tr></thead><tbody>
+<tr><th>市集</th><td>400 钱、3 木</td><td>开局可建。次日起每天多 100 钱，四天回本。</td></tr>
+<tr><th>讲武堂</th><td>500 钱、2 木、2 石</td><td>开局可建。开放三、四阶兵。</td></tr>
+<tr><th>医馆</th><td>600 钱、1 木、3 石</td><td>开局可建。每战一至四阶各队额外救回 1 名阵亡者。</td></tr>
+<tr><th>宗门大殿</th><td>800 钱、4 木、2 石、1 玄铁</td><td>已有讲武堂。开放五、六阶兵。</td></tr>
+<tr><th>镇派圣地</th><td>1,200 钱、3 木、5 石、2 灵石</td><td>已有大殿。开放七阶兵，每方最多持有 1 名。</td></tr>
+</tbody></table>
+<h3>兵源与招募</h3>
+<p>开局可招一、二阶兵。各兵种解锁时给一批库存，从第 8 日起每隔 7 日清晨补一批，最多存两批。初始兵不占库存。第五阶起另收玄铁或灵石。</p>
+<table class="compact"><thead><tr><th>兵阶</th><th>每批人数</th><th>每名钱粮</th><th>每名另需</th></tr></thead><tbody>
+<tr><th>一、二</th><td>12 / 8</td><td>40 / 80 钱，均 1 粮</td><td>无</td></tr>
+<tr><th>三、四</th><td>6 / 4</td><td>150 / 220 钱，均 2 粮</td><td>无</td></tr>
+<tr><th>五、六</th><td>3 / 2</td><td>360 / 550 钱，均 3 粮</td><td>五阶 1 玄铁，六阶 1 灵石</td></tr>
+<tr><th>七</th><td>1</td><td>900 钱、4 粮</td><td>1 玄铁、1 灵石</td></tr>
+</tbody></table>
+<p class="note"><b>核算一条发展路线。</b> 讲武堂、大殿、圣地加首名七阶兵，共需 3,400 钱、4 粮、9 木、9 石、2 玄铁、3 灵石。只靠一座城，先后在第 1、3、8 日建造，第 8 日即可招到。若多捡 2 石，最早可提前至第 6 日。</p>
+</section>
+<section id="battle">
+<div class="cap"><span>卷六　/　战棋与英雄</span><span class="folio">06 / 09</span></div>
+<h2>让第一排挡住，给第二排一次好机会</h2>
+<p class="intro">每天行军前整军，英雄最多带五队，同种兵合并。新兵可直接入队或驻守任一己方城池。<b>城防沿用五队上限。</b>英雄在城内时可与驻军合编，无英雄时由驻军独立守城，不能施放神通。守城失败，该城易主，留守部队溃散。</p>
+<h3>第一战只学三条</h3>
+<dl class="rulelist">
+<div><dt>先看谁能到</dt><dd>战场有 12 列 × 10 行方格，两军沿左右边线展开，各自在靠近己方底线的两列布阵。场中两处山石占格，地面队伍需要绕行。每轮每队行动一次，速度高的先动。同速时首轮守方优先，此后每轮轮换。下方头像从左至右显示本轮剩下的行动顺序。</dd></div>
+<div><dt>再看谁能打</dt><dd>按兵种步数四向移动，不能穿人。近战能走后打相邻一格，远程站定可射全场，被贴身时只能用半伤近战。飞行可越人越障碍，仍要落在空格。每队每轮首次遭近战且存活，自动反击一次，反击不再引发反击。</dd></div>
+<div><dt>最后才出手</dt><dd>可攻击、单独移动或原地防守。防守减伤 40%，持续到本队下次行动。确认前显示预计击倒数、反击损失和行动顺序。普通攻击无随机暴击或闪避。</dd></div>
+</dl><p class="note">基础步数为地面近战 5、地面远程 3、飞行 7。队伍总生命为人数乘单人生命，每次承伤扣除总生命，据此向上取整计算幸存人数。伤害按出手时幸存人数乘单人攻击，再计算技能修正。反击用受创后的剩余人数计算。</p>
+<div class="ink"><h3>一回合的取舍</h3><p>一队苍狼还没用过反击。棍客先上，预计打倒两只，伤一人。飞刀客先射，能打倒三只，让棍客无损收尾，却会放过正从侧面接近的第二队狼。把鼠标移到两队狼上，预览立刻告诉你哪队下轮能咬到射手。</p></div>
+<h3>英雄每场只需选一个时机</h3>
+<p>英雄在场外指挥。己方任一队行动前或行动后，可施放本派神通，<b>每战一次</b>，不占兵队动作。打赢中立守军获得 1 点阅历，击退敌英雄获得 2 点。累计 2 点和 5 点各选一次成长，不设技能树。</p>
+<table class="compact stack"><thead><tr><th>成长</th><th>偏进攻</th><th>偏防守</th></tr></thead><tbody>
+<tr><th>2 点阅历</th><td>先锋　每战首次主动近战不受反击</td><td>护阵　每战首次受到的远射伤害减半</td></tr>
+<tr><th>5 点阅历</th><td>压阵　首轮全军伤害提高 15%</td><td>稳军　首轮全军承伤降低 15%</td></tr>
+</tbody></table>
+<h3>战损与退兵</h3>
+<p>一方全灭则战败，第 10 轮结束仍未分胜负则守方胜。战败英雄离场，待归队期间不算在场。若仍有城，次日可在任一己方城免费归队，无兵可用时补 5 名一阶兵。胜军和仍有城的败方英雄各救回本队一半阵亡者，向下取整。医馆为一至四阶各队多救一人，不超过战前人数。幸存者回满生命。七阶阵亡须重招。</p>
+<p class="note">重复遭遇的中立战可自动结算，结果先预览，不满意可从战前手动打一次。英雄对战默认手动。每天开始和战斗前自动存档，电脑行动和战斗演出可加速或跳过。</p>
+</section>
+<section id="forces">
+<div class="cap"><span>卷七　/　六派兵谱</span><span class="folio">07 / 09</span></div>
+<h2>每派七阶，出征选五队</h2>
+<p class="intro">每派由一名英雄带队，从 10 名一阶兵、6 名二阶兵起步。每队只记一个特性，每派只记一门神通。<b>近</b>为近战，<em>远</em>为远射，<b>飞</b>只改变移动。七阶神魔以法相或真身登场，阵亡后可重新招募。</p>
+<div class="picks" role="group" aria-label="查看不同派系兵谱" data-switch="all-armies"><button type="button" aria-pressed="true" aria-controls="army-0">佛门</button><button type="button" aria-pressed="false" aria-controls="army-1">道门</button><button type="button" aria-pressed="false" aria-controls="army-2">武林</button><button type="button" aria-pressed="false" aria-controls="army-3">妖族</button><button type="button" aria-pressed="false" aria-controls="army-4">兽族</button><button type="button" aria-pressed="false" aria-controls="army-5">冥府</button></div>
+<div id="all-armies" aria-live="polite">
+<div class="pair"><article class="army switchable shown" id="army-0"><h3>佛门 · 大雷音寺<span>稳守反击　/　新手推荐　/　3 种远程</span></h3><p class="art"><b>神通 · 莲台护身　</b>指定友军，接下来两次受击各减伤一半。</p>
+<table class="compact" aria-label="佛门七阶兵种"><thead><tr><th>阶</th><th>兵种</th><th>类型</th><th>独门特性</th></tr></thead><tbody><tr><td>1</td><th scope="row">棍僧</th><td>近</td><td>每轮能反击两次。</td></tr><tr><td>2</td><th scope="row">诵经长老</th><td class="ranged">远</td><td>命中后，为最近的受伤友军回复本次伤害的三成，不复活。</td></tr><tr><td>3</td><th scope="row">护法金刚</th><td>近</td><td>防守时，身旁友军也减伤 20%。</td></tr><tr><td>4</td><th scope="row">伏虎罗汉</th><td>近</td><td>每轮首次主动攻击使目标本轮不能反击。</td></tr><tr><td>5</td><th scope="row">拈花尊者</th><td class="ranged">远</td><td>射中后目标下次行动少走 2 格，最少可走 1 格。</td></tr><tr><td>6</td><th scope="row">莲台菩萨</th><td class="ranged">远 · 飞</td><td>一至六阶友军首次整队阵亡时，原地救回四分之一，向上取整。每战一次。</td></tr><tr><td>7</td><th scope="row">佛祖</th><td>近 · 飞</td><td>每战首次主动出手，掌力震及目标身旁的敌军，造成等额伤害。</td></tr></tbody></table>
+<p class="small"><b>本派打法　</b>让金刚先站住渡口，长老隔着前排点掉残兵。<b>对阵要领　</b>分两路进攻，绕过有莲台保护的目标。</p>
+</article>
+<article class="army switchable" id="army-1"><h3>道门 · 昆仑仙境<span>移位控场　/　擅长布局　/　3 种远程</span></h3><p class="art"><b>神通 · 移形换影　</b>让任意两队友军交换所在格，行动顺序不变。</p>
+<table class="compact" aria-label="道门七阶兵种"><thead><tr><th>阶</th><th>兵种</th><th>类型</th><th>独门特性</th></tr></thead><tbody><tr><td>1</td><th scope="row">道童</th><td>近</td><td>主动攻击后可退回出发格。</td></tr><tr><td>2</td><th scope="row">符箓道士</th><td class="ranged">远</td><td>令目标下次行动结束时再受本次伤害的三成。</td></tr><tr><td>3</td><th scope="row">黄巾力士</th><td>近</td><td>不受敌方拉扯或击退。</td></tr><tr><td>4</td><th scope="row">御剑道人</th><td>近 · 飞</td><td>本次移动跨过敌人后，主动近战伤害提高 30%。</td></tr><tr><td>5</td><th scope="row">雷法天师</th><td class="ranged">远</td><td>雷光弹向目标身边一队敌兵，造成一半伤害。</td></tr><tr><td>6</td><th scope="row">太虚真人</th><td>近 · 飞</td><td>每战第一次被近身攻击时免伤，仍可反击。</td></tr><tr><td>7</td><th scope="row">天尊</th><td class="ranged">远 · 飞</td><td>每战首次远射使目标与相邻敌军下次行动只能走 1 格。</td></tr></tbody></table>
+<p class="small"><b>本派打法　</b>让力士向前走，再换一队尚未行动的剑客过去。<b>对阵要领　</b>别把后排挤在一起，留意能被换到身边的敌人。</p>
+</article></div>
+<div class="pair"><article class="army switchable" id="army-2"><h3>武林 · 天下盟<span>护射与突袭　/　灵活换位　/　3 种远程</span></h3><p class="art"><b>神通 · 踏雪无痕　</b>让一支友队立即移至两格内的空格，可越人，不额外攻击。</p>
+<table class="compact" aria-label="武林七阶兵种"><thead><tr><th>阶</th><th>兵种</th><th>类型</th><th>独门特性</th></tr></thead><tbody><tr><td>1</td><th scope="row">棍客</th><td>近</td><td>攻击时横扫目标一侧的另一名敌人，造成一半伤害。</td></tr><tr><td>2</td><th scope="row">飞刀客</th><td class="ranged">远</td><td>分两次命中，各造成六成伤害，第二刀仍打同一目标。</td></tr><tr><td>3</td><th scope="row">铁盾刀客</th><td>近</td><td>正后方一格的友军受到远射伤害减半。</td></tr><tr><td>4</td><th scope="row">神射手</th><td class="ranged">远</td><td>目标距离至少 5 格时，远射伤害提高 30%。</td></tr><tr><td>5</td><th scope="row">追风剑客</th><td>近</td><td>主动近战不会受到反击。</td></tr><tr><td>6</td><th scope="row">霸王枪客</th><td>近</td><td>枪势穿透目标，伤及其正后方一格的敌军，造成七成伤害。</td></tr><tr><td>7</td><th scope="row">武林宗师</th><td class="ranged">远</td><td>贴身可用掌力，近战不减伤，并将目标推开 1 格。</td></tr></tbody></table>
+<p class="small"><b>本派打法　</b>让盾手站在飞刀客正前方，神通留给被贴身的射手。<b>对阵要领　</b>从侧面切入，逼武林先交出换位机会。</p>
+</article>
+<article class="army switchable" id="army-3"><h3>妖族 · 万妖国<span>诱敌与牵制　/　擅长设伏　/　3 种远程</span></h3><p class="art"><b>神通 · 迷魂香　</b>选中敌方一队，使其下次行动不能主动攻击，仍可移动或防守。</p>
+<table class="compact" aria-label="妖族七阶兵种"><thead><tr><th>阶</th><th>兵种</th><th>类型</th><th>独门特性</th></tr></thead><tbody><tr><td>1</td><th scope="row">小狼妖</th><td>近</td><td>目标旁还有其他友军时，主动伤害提高 30%。</td></tr><tr><td>2</td><th scope="row">蛤蟆精</th><td class="ranged">远</td><td>令目标接下来两次行动结束时各受本次伤害的两成，不叠加。</td></tr><tr><td>3</td><th scope="row">画皮鬼</th><td>近</td><td>每战第一次遭远射时，幻皮代为承受全部伤害。</td></tr><tr><td>4</td><th scope="row">蜘蛛精</th><td class="ranged">远</td><td>每战首次远射令目标下次行动无法移动，仍可攻击。</td></tr><tr><td>5</td><th scope="row">黑熊精</th><td>近</td><td>本队剩余总生命低于一半时伤害提高 40%。</td></tr><tr><td>6</td><th scope="row">九尾妖狐</th><td class="ranged">远</td><td>射中后将目标朝自己拉近 1 格，遇阻停下。</td></tr><tr><td>7</td><th scope="row">九首相柳</th><td>近</td><td>首次主动出手后，周围相邻格化作毒沼两轮。敌人结束行动时若在沼中，损失该队初始生命的一成。</td></tr></tbody></table>
+<p class="small"><b>本派打法　</b>先用蛛网拖住前排，再集中远射行动慢的目标。<b>对阵要领　</b>避开毒沼，用飞行单位越过堵路的黑熊精。</p>
+</article></div>
+<div class="pair"><article class="army switchable" id="army-4"><h3>兽族 · 洪荒神域<span>突进与包围　/　喜欢进攻　/　2 种远程</span></h3><p class="art"><b>神通 · 群兽奔腾　</b>所有本轮尚未行动的友军，本轮可多走 2 格。</p>
+<table class="compact" aria-label="兽族七阶兵种"><thead><tr><th>阶</th><th>兵种</th><th>类型</th><th>独门特性</th></tr></thead><tbody><tr><td>1</td><th scope="row">苍狼</th><td>近</td><td>首轮可多走 2 格。</td></tr><tr><td>2</td><th scope="row">灵猿</th><td class="ranged">远</td><td>每战首次远射将目标向后推 1 格，遇阻停下。</td></tr><tr><td>3</td><th scope="row">猛虎</th><td>近</td><td>主动攻击前每走 1 格，伤害提高 10%，最多 40%。</td></tr><tr><td>4</td><th scope="row">玄甲巨犀</th><td>近</td><td>直行至少 3 格再攻击，目标无法反击。</td></tr><tr><td>5</td><th scope="row">朱雀</th><td class="ranged">远 · 飞</td><td>火羽灼烧目标和同列紧邻的敌军，次要目标承受一半伤害。</td></tr><tr><td>6</td><th scope="row">麒麟</th><td>近</td><td>相邻友军免疫定身和减速。</td></tr><tr><td>7</td><th scope="row">应龙</th><td>近 · 飞</td><td>沿攻击方向喷吐龙息，连续覆盖 3 格，只伤敌军。</td></tr></tbody></table>
+<p class="small"><b>本派打法　</b>开场抢两翼，给猛虎和巨犀留下能跑起来的直道。<b>对阵要领　</b>用廉价前排截住冲锋，让它们无处加速。</p>
+</article>
+<article class="army switchable" id="army-5"><h3>冥府 · 幽冥地府<span>拉扯与收割　/　擅长消耗　/　3 种远程</span></h3><p class="art"><b>神通 · 借命还阳　</b>选择仍存活的一队，救回本战已阵亡者的一半，向上取整。</p>
+<table class="compact" aria-label="冥府七阶兵种"><thead><tr><th>阶</th><th>兵种</th><th>类型</th><th>独门特性</th></tr></thead><tbody><tr><td>1</td><th scope="row">阴兵</th><td>近</td><td>每战首次整队阵亡时，原地留下 1 名阴兵，本轮不再行动。</td></tr><tr><td>2</td><th scope="row">夜叉</th><td class="ranged">远</td><td>朝生命不足一半的目标投出飞叉，伤害提高 30%。</td></tr><tr><td>3</td><th scope="row">牛头</th><td>近</td><td>攻击命中后，目标下轮最后行动。</td></tr><tr><td>4</td><th scope="row">马面</th><td>近</td><td>能穿过友军所占格，不能停在其上。</td></tr><tr><td>5</td><th scope="row">黑白无常</th><td class="ranged">远 · 飞</td><td>双人共占一格，首次远射把目标拉近最多 2 格，遇阻停下。</td></tr><tr><td>6</td><th scope="row">判官</th><td class="ranged">远</td><td>给目标勾名，下一次友军对它的攻击伤害提高 30%。</td></tr><tr><td>7</td><th scope="row">阎罗王</th><td>近</td><td>每战首次主动攻击后，若目标剩余总生命不高于战前的 20%，立即收走该队。</td></tr></tbody></table>
+<p class="small"><b>本派打法　</b>把敌人拉进牛头面前，再用判官点名，全队合击。<b>对阵要领　</b>先集中消灭一整队，让还阳找不到合适目标。</p>
+</article></div>
+</div>
+</section>
+<section id="loot">
+<div class="cap"><span>卷八　/　野外拾遗</span><span class="folio">08 / 09</span></div>
+<h2>花两步绕路，究竟值不值？</h2>
+<p class="intro">首版保留 <b>16 种地面宝物</b>。只有将物品设为目标并到达后才会拾取。路过或恰好在物品旁用完步数，物品都会保留。宝箱和奇遇只选一次，法宝只带两件。踏上岔道前，就能看到奖励、守军强弱和预计晚到几天。</p>
+<table class="compact stack" id="treasures"><thead><tr><th>地面宝物</th><th>常见位置</th><th>得到什么</th></tr></thead><tbody>
+<tr><th>铜钱堆</th><td>古道</td><td>300 铜钱，够招两名三阶兵的费用。</td></tr>
+<tr><th>粮草袋</th><td>农庄</td><td>8 粮草，够四名三阶兵的口粮。</td></tr>
+<tr><th>木材堆</th><td>林场</td><td>3 木材，刚好够市集用木。</td></tr>
+<tr><th>石料堆</th><td>崖脚</td><td>2 石料，刚好够讲武堂用石。</td></tr>
+<tr><th>玄铁块</th><td>古战场</td><td>1 玄铁。现在招五阶，或留给七阶。</td></tr>
+<tr><th>灵石簇</th><td>山洞</td><td>1 灵石。相当于有城时三天的产出。</td></tr>
+<tr><th>千年灵芝</th><td>药圃</td><td>立即补 3 名本派一阶兵，满编且无城时留待夺城后入驻。</td></tr>
+<tr><th>神行丹</th><td>驿道</td><td>选为目标并拾取后，当日立刻多走 2 步。一天只触发一次。</td></tr>
+<tr><th>兵法竹简</th><td>旧营地</td><td>英雄获得 1 阅历。成长已满则折为 300 铜钱。</td></tr>
+<tr><th>红漆宝箱</th><td>竹林岔口</td><td>选 600 铜钱或 1 阅历。已满时自动收钱。</td></tr>
+<tr><th>仙家玉匣</th><td>山巅</td><td>在 2 玄铁和 2 灵石之间选一份。</td></tr>
+<tr><th>神秘兽蛋</th><td>兽巢</td><td>交给行商换 500 钱，或等两日孵出灵兽，替你引来 4 名本派二阶兵。</td></tr>
+<tr><th>乾坤袋</th><td>商队遗址</td><td>法宝。每拾取一次前六种资源，额外获得 100 钱。</td></tr>
+<tr><th>疾风靴</th><td>山道</td><td>法宝。次日起，每日行军多 1 步。</td></tr>
+<tr><th>白玉佩</th><td>古祠</td><td>法宝。每场战斗第一次受到近战伤害时减半。</td></tr>
+<tr><th>芭蕉扇</th><td>云台</td><td>法宝。每场首次远射将目标向后推 1 格，遇阻停下。</td></tr>
+</tbody></table>
+<p class="note">同名法宝不叠加。两格已满时可换下一件或放弃新件，被舍弃的法宝折为 300 钱。所有宝物拾取后消失，本局不刷新。法宝放在有守军的支路，出城至首个路口没有额外守军。</p>
+<div class="box"><b>青崖渡的一笔账。</b> 第一天先建讲武堂，再招两名铁盾刀客，先选木材堆行军拾取，再走到路口。到第一个路口时剩 400 钱、8 粮、5 木、0 石，玄铁和灵石各 1。第二天走官道可当天到桥头。绕竹林多走两步，选 600 钱，第三天再到。若其间不花费，第三天两条路线分别有 1,400 和 2,000 钱，而招满剩下四名盾手和四名神射手需 1,480 钱、16 粮。先到能占位，晚到能带齐援军。</div>
+</section>
+<section id="test">
+<div class="cap"><span>卷九　/　试玩与取舍</span><span class="folio">09 / 09</span></div>
+<h2>让玩家说得清，下一局想换什么打法</h2>
+<p class="intro">先在青崖渡验证从选图到结算的完整一局，六个势力同时运行。再做同尺寸的松风六寨，检验换一张地图是否真的会换开局。两张都站得住，再把同一套规则铺到其余十图。</p>
+<h3>第一次打开游戏</h3>
+<dl class="rulelist">
+<div><dt>地图上</dt><dd>俯视 3D 山河，镜头可旋转、缩放、一键回正。远看城旗、道路与英雄，拉近才看建筑细节。旗帜同时有派名和纹章，山体挡路时半透明。敌我行动都有快捷跳过演出的选项。</dd></div>
+<div><dt>操作时</dt><dd>单击看路线，再点同一目标出发。改点其他目标可重新选路，右键或 Esc 取消。城内高亮今天买得起的项目。悬停兵种先显示能打谁、会不会被反击，精确数字放在展开层。第一次出现新规则时给一句可关闭的提示。</dd></div>
+<div><dt>结算时</dt><dd>显示各派出局顺序及原因，提供“换派重开本图”和“返回地图名录”。存档保留城池归属、英雄在场状态、无城起算日、部队、物资、迷雾及 NPC 行动顺序。</dd></div>
+</dl>
+<h3>首轮验收标准</h3>
+<table class="compact stack"><thead><tr><th>检验什么</th><th>通过条件</th><th>不通过先改哪里</th></tr></thead><tbody>
+<tr><th>上手</th><td>10 名新玩家至少 8 人能在 5 分钟内独立完成建设、招募、首战并说出胜法。</td><td>缩短首日路径提示，明确城破与覆灭的区别。</td></tr>
+<tr><th>地图差异</th><td>同一批人换同尺寸第二图，至少 6 人能说明为何改变路线。</td><td>改关口、岔路收益和回程距离。</td></tr>
+<tr><th>等待</th><td>目标设备上，排除玩家防守战后，95% 的五派行动阶段低于 5 秒。</td><td>压缩离屏战斗和重复寻路。</td></tr>
+<tr><th>派系强度</th><td>每图跑 600 局同难度电脑模拟，轮换出生位。单派胜率以 12%～22% 为排查区间，每局只记一名胜者。</td><td>区分出生点与兵种优势，再调资源或招募费。</td></tr>
+<tr><th>胜负判定</th><td>有城无英雄仍存续。无城无英雄立即出局。无城第 7 天夺城清零，整天未夺城则日落出局。存读档不改变期限。</td><td>核对战后顺序，排除错误复活或提前结束。</td></tr><tr><th>节奏</th><td>每档至少 10 局真人试玩，中位时长落在卷三范围，未出现残军无限逃离的情况。</td><td>检查夺城路线、回防距离与寻路。</td></tr>
+</tbody></table>
+<div class="box"><b>首版边界。</b> 六派、42 兵种、六种资源、16 种野外宝物、12 张独立地图。派系差异由神通和兵种体现。暂缓独立派系货币、双线升阶、炼丹配方和季节。以后做连续战役时，再讨论关卡顺序、剧情和跨关继承。</div>
+<p class="note">本卷为验收计划。尚未进行游戏试玩，以上指标不代表已取得的结果。</p>
+</section>
+<footer class="foot"><span>九州神魔录　·　地图模式　1.2</span><a href="#brief">返回卷首 ↑</a></footer>
+</main></div>
+<script>
+(function(){
+'use strict';
+const all = (sel,root=document) => Array.from(root.querySelectorAll(sel));
+const byId = id => document.getElementById(id);
+all('table.stack').forEach(t=>{
+ const labels=all('thead th',t).map(c=>c.textContent);
+ all('tbody td',t).forEach(c=>c.dataset.label=labels[c.cellIndex]);
+});
+const options=[["青崖渡 · 小型图 · 20～30 分钟 · 抢渡 / 初次推荐","从第一个路口沿官道走六步正好到桥头。每座石桥旁都有一条多走两步的竹林路，红漆箱就在第三步。拿钱补兵，代价是把先手让给对岸。"],["松风六寨 · 小型图 · 20～30 分钟 · 奇袭邻寨","从第一个路口到邻寨只剩九步。第二天若看到邻派深入内圈，沿寨后便道可在第三天攻城。也要提防另一边的邻居。"],["赤沙驿 · 小型图 · 20～30 分钟 · 短途突袭","沙脊岔道尽头的玄铁能留给五阶兵。若内圈已有两派交手，开驿可在下一趟往返时更快补位。"],["云梦泽 · 中型图 · 35～50 分钟 · 分路发展","一条堤道通往有人看守的宝匣，另一条经过石堆。追求早出圣地时，石堆的价值可能高于法宝。"],["太行关 · 中型图 · 35～50 分钟 · 守口反击","关口的障碍让盾手容易封路。侧路多走两步，却能避开守关军，直接威胁敌派城池。"],["洛水故都 · 中型图 · 35～50 分钟 · 三方周旋","沿河的古桥连接两条长街。绕去拾取灵芝可先补一批兵，但第三派可能从桥头抄进来。"],["蜀道连云 · 大型图 · 50～75 分钟 · 多线回防","每座山驿能省六步。若计划在同一条路上往返两次，先夺山的收益会超过只拾取路边木材。"],["东海列岛 · 大型图 · 50～75 分钟 · 换线奇袭","船到即走，无需造船。若内海航线尽头已有强军，可换另一条航路，攻其刚离开的岛。"],["朔北烽烟 · 大型图 · 50～75 分钟 · 野外交锋","沿长城可补粮和玄铁，穿平原可早一天入关。远射队在开阔战场占优，关口则适合近卫。"],["九州山河 · 超大型图 · 75～100 分钟 · 跨区调兵","跨区官道连接三片战场。若近邻正在据险坚守，看看另外两区有哪些远征在外、后方空虚的对手。"],["归墟群岛 · 超大型图 · 75～100 分钟 · 寻宝远征","航程按普通步数结算。得到乾坤袋后可以专走钱粮岛，也可以趁争宝的对手分心，直取敌方港城。"],["昆仑天阶 · 超大型图 · 75～100 分钟 · 长线攻守","云台入口易守。若敌人在山门前列阵，走外层古道绕向敌城，迫使对手下山，往往比正面交战损失更小。"]];
+const mapButtons=all('[data-map]');
+const filters=all('#filters button');
+function selectMap(btn,bringIntoView){
+ mapButtons.forEach(b=>b.setAttribute('aria-pressed',String(btn===b)));
+ const entry=options[+btn.dataset.map];
+ byId('inspectHead').textContent=entry[0];
+ byId('inspectText').textContent=entry[1];
+ if(bringIntoView){
+  btn.closest('tr').after(byId('mapPreview'));
+  byId('mapPreview').hidden=false;
+  byId('mapPreview').querySelector('b').textContent=entry[0];
+  byId('mapPreview').querySelector('p').textContent=entry[1];
+  byId('inspect').hidden=true;
+  byId('mapPreview').scrollIntoView({block:'nearest'});
+ }
+}
+filters.forEach(btn=>btn.addEventListener('click',()=>{
+ filters.forEach(b=>b.setAttribute('aria-pressed',String(btn===b)));
+ const val=btn.dataset.size;
+ const items=all('#catalog tr[data-size]');
+ items.forEach(tr=>tr.hidden=val!=='全部'&&tr.dataset.size!==val);
+ byId('mapPreview').hidden=true;
+ byId('inspect').hidden=false;
+ selectMap(items.find(tr=>!tr.hidden).querySelector('button'),false);
+}));
+mapButtons.forEach(btn=>btn.addEventListener('click',()=>selectMap(btn,true)));
+selectMap(mapButtons[0],false);
+all('[data-switch]').forEach(group=>{
+ const choices=all('button',group);
+ const panels=all('.switchable',byId(group.dataset.switch));
+ choices.forEach(btn=>btn.addEventListener('click',()=>{
+  choices.forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
+  panels.forEach(el=>el.classList.toggle('shown',btn.getAttribute('aria-controls')===el.id));
+ }));
+});
+const sections=all('main section'), links=all('nav a');
+let active=-1,scheduled=false;
+function mark(){
+ scheduled=false;
+ let index=0;
+ sections.forEach((s,i)=>{if(s.getBoundingClientRect().top<=115)index=i;});
+ if(window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-4)index=sections.length-1;
+ if(index===active)return;
+ active=index;
+ links.forEach((a,i)=>i===index?a.setAttribute('aria-current','location'):a.removeAttribute('aria-current'));
+ const nav=links[index].parentNode;
+ if(nav.scrollWidth>nav.clientWidth)nav.scrollLeft=links[index].offsetLeft-nav.clientWidth/2+links[index].offsetWidth/2;
+}
+function update(){if(!scheduled){scheduled=true;requestAnimationFrame(mark);}}
+addEventListener('scroll',update,{passive:true});addEventListener('resize',update);
+byId('printBtn').addEventListener('click',()=>window.print());
+document.documentElement.classList.add('js');
+mark();
+})();
+</script>
+</body>
+</html>

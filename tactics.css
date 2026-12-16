@@ -1,0 +1,57 @@
+/* Army colours also identify each stack in the initiative strip. */
+#hud:has(.turnTrack){background:linear-gradient(0deg,#071814db 0,transparent 15%,transparent 86%,#091c1e77 100%)}
+.commander,.combatNote,.roundHead,.nextUnit,.stack,.tacticsLens button{
+ --side:#52c6c4;--deep:#0a454d;--metal:#d7b476; color:#fcf1d4;
+ background:linear-gradient(115deg,#112629f5,#0d2324ec);border:1px solid #ae955f;
+ box-shadow:0 3px 14px #06111363,inset 0 0 0 2px #0a1518a6,inset 0 0 0 3px #daba7133;
+ font:14px "Microsoft YaHei",sans-serif
+}
+.foe{--side:#ef9270;--deep:#792c23}
+#hud .commander{position:absolute;top:14px;left:16px;display:flex;align-items:center;gap:14px;padding:10px 20px 10px 12px;border-left:4px solid var(--side);min-width:196px;pointer-events:none}
+#hud .commander.east{left:auto;right:16px;flex-direction:row-reverse;text-align:right;border-left:1px solid #ae955f;border-right:4px solid var(--side);padding:10px 12px 10px 20px}
+.commander b,.combatNote b,.roundHead b{font:23px var(--kai);color:#ffe5ab;letter-spacing:2px}
+.commander small,.combatNote small{display:block;color:#e7dfc6;margin-top:4px;font:13px/1.45 "Microsoft YaHei"}
+#hud .roundHead{pointer-events:none;position:absolute;left:50%;top:0;transform:translateX(-50%);display:flex;align-items:center;gap:13px;padding:10px 22px;border-top:0}
+.roundHead span{border-left:1px solid #b79a67;padding-left:12px}
+.tacticsLens{position:absolute;top:58px;left:50%;transform:translateX(-50%);display:flex;gap:7px;white-space:nowrap}
+.tacticsLens button{font:15px var(--kai);padding:6px 12px;color:#e7d8b3}
+.tacticsLens button:hover{background:#895132;color:#fff}
+.turnTrack{position:absolute;bottom:27px;left:50%;transform:translateX(-50%);display:flex;gap:4px;--tile:clamp(34px,3.76vw,59px)}
+.nextUnit{width:var(--tile);height:calc(var(--tile) * 1.15);position:relative;border:2px solid var(--side);overflow:hidden;background:var(--deep);border-radius:3px}
+.nextUnit .model{margin:0;display:block;width:100%;height:100%;object-fit:cover;border:0;border-radius:0}
+.nextUnit b{font:bold 13px/18px Georgia;position:absolute;left:0;bottom:0;width:100%;color:#fff9dc;background:linear-gradient(transparent,#000c 35%,var(--deep));padding-top:5px;text-shadow:0 1px 2px black}
+.nextUnit.first,.nextUnit:hover{transform:translateY(-6px);outline:2px solid #ffe497;outline-offset:2px}
+.nextUnit:hover{filter:brightness(1.28)}
+.combatNote,.commands{position:absolute;bottom:17px}
+#hud .combatNote{left:16px;width:min(28vw,410px);padding:12px 16px;pointer-events:none}
+.combatNote b{font-size:21px}
+.commands{right:16px;display:flex;justify-content:end;align-items:center;gap:6px;max-width:28vw;flex-wrap:wrap}
+.commands button{font-size:16px;padding:11px 15px}
+.commands .primary:only-child{min-width:142px;font:22px var(--kai);letter-spacing:.25em}
+.pin.stack{font:bold 14px/16px Georgia;color:#fff6e1;background:var(--deep);min-width:26px;padding:1px 5px 2px;border:1px solid var(--side);border-radius:3px;text-shadow:0 1px 2px #000;box-shadow:0 2px 4px #0007}
+.pin.stack span{font:13px/18px "Microsoft YaHei";display:none}
+.pin.stack:is(.inspected,.detail) span{display:inline}
+.pin.stack i{display:block;height:2px;background:var(--side)}
+.pin.stack:is(.turn,.inspected){outline:2px solid #ffe59d;z-index:1}
+@media(max-height:735px),(max-width:970px){
+ #hud .commander,#hud .commander.east{padding:6px 9px;top:8px;gap:8px;min-width:initial}
+ .commander .face{--w:38px!important}
+ .commander b,.roundHead b,.combatNote b{font-size:17px}
+ .commander small,.combatNote small{font-size:11px}
+ #hud .combatNote{padding:7px 10px;left:8px;bottom:9px}
+ #hud .roundHead{padding:5px 12px}
+ .tacticsLens{top:39px}
+ .tacticsLens button{padding:4px 8px;font-size:13px}
+ .commands{bottom:9px;right:8px;gap:4px}
+ .commands button{padding:7px 9px;font-size:14px}
+ .turnTrack{bottom:14px;--tile:clamp(25px,3.6vw,45px);gap:3px}
+ .pin.stack{font-size:12px;min-width:21px;line-height:13px;padding:1px 3px}
+}
+@media(max-width:740px){
+ .commander .face,.roundHead span{display:none}
+ .turnTrack{bottom:76px;--tile:clamp(23px,6vw,34px)}
+ #hud .combatNote{width:49vw}
+ .commands{max-width:46vw}
+ .tacticsLens button{font-size:12px;padding:4px 6px}
+ .commander small{font-size:10px}
+}

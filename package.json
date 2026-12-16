@@ -1,0 +1,12 @@
+{
+  "private": true,
+  "scripts": {
+    "test": "node verify.cjs",
+    "build": "node pack.cjs",
+    "start": "node serve.cjs"
+  },
+  "dependencies": {
+    "@fontsource/ma-shan-zheng": "^5.3.2",
+    "three": "^0.160.0"
+  }
+}
