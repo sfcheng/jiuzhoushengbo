@@ -88,3 +88,35 @@ node pack.cjs
 ```
 
 脚本的 `-- export` 参数仅导出模型。省略该参数会从程序重新生成并覆盖 Blender 源文件。
+
+## 陆惊鸿的 Tripo 试作
+
+进入「英雄图鉴」并选中陆惊鸿，点击「Tripo 试作」查看站姿，点击「骑乘」查看奔马。可暂停、旋转、缩放，或点击「立体模型」对照原版。网址末尾加上 `#tripo` 可直达站姿，`#ride` 可直达骑乘预览。点击「坐骑」或通过 `#steed` 进入跟随马头的近景。
+
+战略地图上的陆惊鸿自动使用同一份模型。Blender 脚本生成骨骼、蒙皮和 `Saddle` 坐姿形态键，游戏按马匹步幅驱动躯干、头部与手臂，并实时连接手掌和马衔。坐姿下的衣摆和靴子由形态键定位。模型加载期间沿用原骑手，其他英雄保留原有外观。
+
+[四面参考图](assets/lu/turnaround.png) 由 ImageGen 生成，拆分为正面、左侧、背面、右侧四张 PNG 后提交至 Tripo H3.5（v3.5-20261108）。本次使用 detailed 几何和纹理、PBR 材质，面数上限 140000。[原始模型](assets/lu/tripo.glb) 与[图鉴模型](assets/lu/gallery.glb) 都已保存到项目中。
+
+图鉴模型由 Blender 对齐朝向和身高，保留 4K 底色贴图，将法线和金属度、粗糙度贴图降至 2K。图鉴渲染时还会叠加原画面部细节并调整皮肤反光。这部分效果仅在游戏中可见。[对比截图](preview/lu-comparison.jpg)
+
+在项目根目录运行以下命令可重新导出图鉴模型并打包。生成离线版需要先用 `npm ci` 安装锁定版本的 Three.js。重新打包和游玩都不调用 Tripo API，无需密钥。
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P tools/lu_gallery.py
+node pack.cjs
+```
+
+### 陆惊鸿的坐骑
+
+[坐骑近景](preview/steed.jpg) · [奔跑实录](preview/lu-steed.mp4) · [Blender 源文件](tools/steed.blend)
+
+[建模脚本](tools/steed.py) 在 Blender 中生成马匹、马具和毛束。模型的 `dye` 属性记录毛色，`flow` 属性记录毛流方向。浏览器端的 `steed.js` 负责短毛光照、鬃尾摆动和图鉴近景的细毛。地图使用同一套模型和材质，省去近景的额外细毛几何体。
+
+手工修改并保存 `tools/steed.blend` 后，可以从项目根目录重新导出并打包。
+
+```sh
+blender -b tools/steed.blend --python-exit-code 1 -P tools/steed.py -- export
+npm run build
+```
+
+从脚本重新建模时运行 `blender -b --factory-startup --python-exit-code 1 -P tools/steed.py`。该命令会覆盖源模型中的手工修改。

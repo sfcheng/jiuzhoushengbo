@@ -34,7 +34,7 @@ function sceneBase(battle=false){
 }
 function clean(group){
  if(!group)return;
- group.traverse(o=>{o.geometry?.dispose();if(!o.material?.map?.userData.shared)o.material?.map?.dispose();if(o.isInstancedMesh)o.dispose();o.material?.dispose();o.shadow?.dispose()})
+ group.traverse(o=>{if(o.isSkinnedMesh){disposeLuMesh(o);return}o.geometry?.dispose();if(!o.material?.map?.userData.shared)o.material?.map?.dispose();if(o.isInstancedMesh)o.dispose();o.material?.dispose();o.shadow?.dispose()})
 }
 function tree(b,x,y,z,h,style){
  let pine=style===0;
@@ -145,6 +145,11 @@ function initObjects(){
  heroModels=[];flagModels=[];lootModels={};pins=[];signs=[];
  for(let p of G.ps){
   let h=mountedHero(p.id);h.scale.setScalar(.49);h.rotation.y=PI-.71;heroModels.push(h);stage.add(h);
+  if(p.id===2)loadLuModel().then(root=>{
+   if(!heroModels.includes(h)){disposeLuModel(root);return}
+   h.rig.fitLu(root);
+   worldView.userData.sun.shadow.needsUpdate=true;redraw=true
+  }).catch(err=>console.warn('Using fallback rider for 陆惊鸿',err));
   let b=new Batch();pennant(b,p.id);flagModels.push(b.mesh(surface('patina',{fabric:'pennant'})));stage.add(flagModels.at(-1))
  }
  for(let n in G.drops){

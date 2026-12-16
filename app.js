@@ -545,4 +545,6 @@ window.addEventListener('blur',()=>{heldKeys.clear();drag=null});
 home();
 if(location.hash==='#battle')practice();
 if(location.hash==='#city')townTour();
-if(location.hash==='#heroes')openHeroGallery()
+if(location.hash==='#heroes')openHeroGallery();
+if(location.hash==='#tripo')openHeroGallery(2,'tripo');
+if(location.hash==='#ride'||location.hash==='#steed')openHeroGallery(2,'ride')
