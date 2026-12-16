@@ -81,7 +81,7 @@ function portraitHead(b,id,tier,skin,hair){
   }
  }
 }
-function traveler(id,hero=true,tier=-1,regalia=false){
+function traveler(id,hero=true,tier=-1,regalia=false,mounted=false){
  const group=new T.Group(),b=new Batch(),legs=[],arms=[],dark='#241e20',ink='#17181e',brass='#ba8843',trim='#e7c78a';
  const mantle=['#b65018','#94b8b4','#651718','#582f69','#21524a','#2f2848'][id],
  robe=['#d38a24','#dfddcf','#26252a','#735282','#345349','#312e41'][id],
@@ -103,18 +103,24 @@ function traveler(id,hero=true,tier=-1,regalia=false){
   legs.push({s,x,foot:mount(boot,x,.117,0,group),shin:mount(shin,x,.49,0,group),thigh:mount(thigh,x,.92,0,group)})
  }
  const hem=tier>=0?(tier===0?.64:tier%2?.515:.423):id===2||id===4?.535:.295;
- tailor(b,[[hem,.267,.205,0,-.026],[hem+.019,.27,.207,0,-.026],[hem+.044,.267,.205,0,-.022],[hem+.057,.265,.205,0,-.022],[.855,.215,.162],[1.013,.158,.121],[1.082,.155,.118],[1.238,.188*broad,.129],[1.36,(regalia?.19:.218)*broad,regalia?.112:.134],[1.42,(regalia?.107:.202)*broad,regalia?.073:.102],[regalia?1.469:1.492,regalia?.078:.088,regalia?.067:.072]],[brass,mantle,trim,robe,robe,robe,robe,robe,robe,mantle],.048,48);
+ tailor(b,[[hem,.267,.205,0,-.026],[hem+.019,.27,.207,0,-.026],[hem+.044,.267,.205,0,-.022],[hem+.057,.265,.205,0,-.022],[.855,.215,.162],[1.013,.158,.121],[1.082,.155,.118],[1.238,.188*broad,.129],[1.36,(regalia?.19:.218)*broad,regalia?.112:.134],[1.42,(regalia?.107:.202)*broad,regalia?.073:.102],[regalia?1.424:1.492,regalia?.078:.088,regalia?.067:.072]],[brass,mantle,trim,robe,robe,robe,robe,robe,robe,mantle],.048,48);
  // Split silk panels taper from shoulder to calf. Each side has a woven gold border.
  function panel(back){
   const rows=24,cols=32;
   function point(i,j){
    let t=i/rows,u=j*2/cols-1,ripple=sin(u*12+t*2.8)*.024+sin(26*u-t*6)*.007;
    let v=back?.274+.136*t:.084+.04*t;
-   if(regalia&&back){
+   if(regalia&&back)v-=.068*Math.max(0,1-t*4);
+   if(regalia&&back&&!mounted){
+    // Standing cloak falls clear of the belt and skirt.
+    return [u*v+.061*t*t,1.365-t*1.064+t*t*(.043*cos(u*6)+.057*u),
+     -.161-.167*(1-(1-t)**3)+ripple*(.31+t*.68)+u*u*.071+.028*t*t*sin(u*4)]
+   }
+   if(mounted&&back){
     // Fold over the saddle and follow the horse's croup below the belt.
     const f=clamp((t-.25)/.68,0,1),d=f*f*(3-2*f);
-    return [u*v+.052*t*t,1.412-t*.956+d*.22+t*t*(.041*cos(u*6)+.049*u),
-     -.19-.107*sin(t*PI)-.673*d+ripple*(.41+t)+u*u*.065+.048*t*t*sin(u*4)]
+    return [u*v+.052*t*t,1.365-t*.956+d*.22+t*t*(.041*cos(u*6)+.049*u),
+     -.161-.164*sin(t*PI)-.673*d+ripple*(.41+t)+u*u*.065+.048*t*t*sin(u*4)]
    }
    return [u*v+(back?.11*t*t:.012*t),back?1.39-t*1.064+t*t*(.043*cos(u*6)+.087*u):1.016-t*(1.026-hem)-.061*(1-Math.abs(u))*t,
     back?-.122-.19*t*t+ripple*(.4+t)+u*u*.067+.067*t*t*sin(u*4):.148+.094*t+ripple*.54-.041*u*u]
@@ -168,13 +174,30 @@ function traveler(id,hero=true,tier=-1,regalia=false){
  tailor(b,[[.979,.183,.158],[.999,.183,.159],[1.007,.181,.159],[1.075,.178,.154],[1.089,.175,.148]],[mantle,brass,dark,brass],0,32);
  b.box(0,1.04,.159,.119,.075,.024,brass);b.rock(0,1.04,.179,.029,.027,.012,lining,1);
  if(regalia){
+  tailor(b,[[1.089,.175,.148],[1.094,.169,.143],[1.099,.146,.107]],[brass,dark],0,32);
   const neck=new Batch();
-  tailor(neck,[[1.424,.078,.072],[1.488,id===3?.048:.054,.057,0,-.012],[1.531,id===3?.049:.055,.06,0,-.019],[1.577,.067,.067,0,-.014]],neckDyes[id],0,42);
-  torso.add(smoothHero(neck))
+  tailor(neck,[[1.397,.083,.081],[1.443,id===3?.053:.061,.061,0,-.006],[1.488,id===3?.048:.054,.057,0,-.012],[1.531,id===3?.049:.055,.06,0,-.019],[1.577,.067,.067,0,-.014]],neckDyes[id],0,42);
+  // Soft contact shade where the jaw overhangs the throat.
+  for(let i=0;i<neck.p.length;i+=3){
+   const [x,y,z]=neck.p.slice(i,i+3),front=clamp(z*15+.38,0,1);
+   const shadow=.87-.46*front*clamp((y-1.444)/.047,0,1)+.085*cos(x*91);
+   for(let k=0;k<3;k++)neck.c[i+k]*=shadow
+  }
+  torso.add(smoothHero(neck,.86))
  }else b.cyl(0,1.496,0,.064,.074,.138,skin,16);
  if(regalia){
   sculptHero(torso,id,skin,hair);
-  heroDress(id,torso,arms,b,broad,robe,mantle)
+  heroDress(id,torso,arms,b,broad,robe,mantle);
+  // Keep the joints in body space. Resize the sleeve around its own joint,
+  // independently of the shoulder shell and the articulated forearm.
+  const upperSleeve=vec(.717,1,.741);
+  for(const {s,upper,lower} of arms){
+   upper.position.x=.184*broad*s;
+   upper.geometry.scale(...upperSleeve);
+   lower.position.multiply(upperSleeve);
+   lower.scale.set(.766,1,.79);
+   if(!mounted)lower.rotation.set(-.125,0,-s*.04)
+  }
  }else{
  let collar=id===2?'#a42115':mantle;
  for(let k=0;k<3;k++)tailor(b,[[1.386+k*.035,.151-k*.012,.137,0,.018],[1.42+k*.035,.142-k*.013,.13,0,.012],[1.454+k*.035,.102,.107]],[collar,k===2?brass:mantle],.052,36);
@@ -211,7 +234,9 @@ function traveler(id,hero=true,tier=-1,regalia=false){
  if(id===5&&(tier<0||tier>=5)){b.cyl(0,1.8,0,.081,.121,.261,ink,12);b.box(0,1.932,0,.252,.038,.304,brass);for(let i=-3;i<=3;i++)b.cyl(i*.035,1.832,.143,.005,.006,.173,brass,6)}
  }
  const stride={value:0};
- const body=b.mesh(surface('patina',{roughness:.68,fabric:regalia?"silk":"robe",stride}));body.position.y=-.92;torso.add(body);
+ const body=b.mesh(surface('patina',{roughness:.68,fabric:regalia?"silk":"robe",stride}));body.position.y=-.92;
+ if(regalia)body.scale.set(.835,1,.825);
+ torso.add(body);
  group.rig={legs,arms,torso,stride};
  if(tier>=0)dressRank(group,id,tier);
  if(!hero)group.scale.setScalar(.76);

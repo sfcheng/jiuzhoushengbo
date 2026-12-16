@@ -79,7 +79,7 @@ function mountedHero(id){
   leg.foot.position.set(x,.063,z+s*.067);
   bendLeg(leg,vec(x,hip,z),leg.foot.position,a,d,front?1:-1)
  }
- const rider=traveler(id,true,-1,true),rig=rider.rig;
+ const rider=traveler(id,true,-1,true,true),rig=rider.rig;
  rider.position.set(0,-.366,-.067);torso.add(rider);
  for(const leg of rig.legs){
   const s=leg.s,knee=vec(.373*s,.635,.273);

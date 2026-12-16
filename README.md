@@ -75,3 +75,16 @@ Ultra-wide 3:1 horizontal Chinese fantasy landscape handscroll, cover illustrati
 ### assets/heroes.png
 
 Create an immaculate high budget Chinese fantasy strategy game asset: a precisely aligned character portrait sprite sheet of SIX original adult Chinese demigod heroes with beautiful faces. Wide landscape 3:2 aspect ratio total, edge to edge exactly THREE equal columns by TWO equal rows of SQUARE individual portraits, no gutters, no borders, no text or symbols. Each square a separate dramatic painterly lifelike AAA digital splash illustration with shoulders and head, face CENTERED within its square, well lit, fills 55% of square height, gorgeous hair blowing and detailed brocade, subtle misty backgrounds. Unique memorable silhouettes and expression. TOP LEFT: handsome serene young male shaven Buddhist monk saffron gold kasaya and huge amber prayer beads, luminous golden halo. TOP CENTER: regal mature Taoist master long white hair tied with jade lotus topknot, white beard, cyan and pure white silk robes amidst misty turquoise peaks. TOP RIGHT: handsome fierce young Chinese wuxia male hero long messy black hair high ponytail, flying scarlet red headband red scarf and black leather robes, autumn orange leaves. BOTTOM LEFT: elegant bewitching adult fox queen with white fox ears, flowing pure white hair, amethyst jewelry and violet silk, purple spirit flame. BOTTOM CENTER: powerful male forest guardian with bronze golden antlers crown, wild dark brown hair, beard, emerald jade beast scale armor in green and gold light. BOTTOM RIGHT: underworld judge king, dignified adult man with pale skin, red eyes, long black hair, ornate tall black imperial crown with red gems, brooding indigo blue ghost fire. Exquisite facial detail, expressive critical highlights and rim lighting, painterly realism. Strict uniform contact sheet 3 across, 2 down, no margin.
+
+## 英雄服饰建模
+
+六派英雄的肩甲与披肩保存在 [Blender 源文件](tools/hero_armor.blend) 中。每个物件以右肩关节为原点，左肩在游戏中镜像生成。为保留阵营配色，编辑网格时请保留物件名与八个材质槽的顺序。
+
+在项目根目录运行以下命令，将编辑后的模型导出为 `assets/shoulders.js` 并更新离线版。这里的 `blender` 指本机 Blender 5.3 可执行文件。
+
+```sh
+blender -b tools/hero_armor.blend --python-exit-code 1 -P tools/hero_armor.py -- export
+node pack.cjs
+```
+
+脚本的 `-- export` 参数仅导出模型。省略该参数会从程序重新生成并覆盖 Blender 源文件。

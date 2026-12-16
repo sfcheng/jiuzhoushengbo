@@ -292,6 +292,35 @@ function heroHair(id,hair,b,m,face){
  m.rock(0,bandY+.011,.117,.0107,.014,.0065,accent,3);
  m.rock(-.003,bandY+.017,.123,.0023,.0026,.001,pale,1)
 }
+// Blender meshes are local to the right shoulder. Mirror the entire fitting
+// with its embroidery as one indexed draw call per arm.
+function fittedShoulder(id,palette,plated){
+ const [count,encoded]=shoulderForms[id];
+ const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
+ const data=new DataView(bytes.buffer),points=[],colors=[],triangles=[],split=new Map();
+ const dyes=palette.map(c3);
+ for(let i=count*6;i<bytes.length;i+=7){
+  const slot=bytes[i+6],color=dyes[slot];
+  for(let k=0;k<3;k++){
+   const index=data.getUint16(i+k*2,true),key=index*8+slot;
+   if(!split.has(key)){
+    split.set(key,points.length/3);
+    for(let j=0;j<3;j++)points.push(data.getInt16(index*6+j*2,true)*.00001);
+    colors.push(color.r,color.g,color.b)
+   }
+   triangles.push(split.get(key))
+  }
+ }
+ const g=new T.BufferGeometry();
+ g.setAttribute('position',new T.Float32BufferAttribute(points,3));
+ g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+ g.setIndex(triangles);g.computeVertexNormals();
+ const mesh=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,
+  roughness:plated?.46:.72,metalness:plated?.34:.06}));
+ mesh.castShadow=mesh.receiveShadow=true;
+ return mesh
+}
+
 function heroDress(id,torso,arms,body,broad,robe,mantle){
  const trim=['#f5c75b','#bbd9ce','#d7a356','#ffe2be','#d1a452','#b4aeca'][id];
  const lining=['#862811','#146565','#8c1d16','#642346','#224434','#2b2142'][id];
@@ -339,9 +368,9 @@ function heroDress(id,torso,arms,body,broad,robe,mantle){
  // Broad crossed lapels. The pleats are shaped around the neck rather than a cylinder.
  for(let s of [1,-1]){
   function lapel(t,u){
-   const y=1.413-t*.284+.016*u;
-   const x=s*(.109-.21*t+.04*u);
-   return [x,y,.139-.098*(1-clamp(t/.258,0,1))+.038*sin(t*2.19)+.005*cos(PI*u)-.01*u*u-.013*t*t-.009*s]
+   const y=1.407-t*.331+.016*u;
+   const x=s*(.104-.195*t+.035*u);
+   return [x,y,.14-.093*(1-clamp(t/.26,0,1))+.036*sin(t*2.72)+.004*cos(PI*u)-.009*u*u-.05*t**5-.008*s]
   }
   for(let j=0;j<20;j++)for(let k=0;k<12;k++){
    const a=j/20,c=(j+1)/20,u=k/6-1,v=(k+1)/6-1;
@@ -353,85 +382,52 @@ function heroDress(id,torso,arms,body,broad,robe,mantle){
    thread3(metal,[p(t-.026,0),p(t,.318),p(t+.026,0),p(t,-.318),p(t-.026,0)],.0015,trim,.0015,4)
   }
  }
- // Rolled scarf in overlapping bias folds.
- for(let j=0;j<4;j++){
-  const at=(a,t)=>{
-   const r=1+.045*sin(a*3+j*.47)+.034*sin(PI*t);
-   return [(.204-.023*j-.02*t)*r*sin(a),1.382+.027*(j+t)-.033*cos(a)+.011*sin(2*a+j*.29),(.202-.018*j-.017*t)*r*cos(a)+.007]
-  };
-  if(j===3){
-   for(let i=0;i<56;i++){
-    const a=i*tau/56,c=(i+1)*tau/56,inner=a=>[.056*sin(a),1.471-.006*cos(a),.061*cos(a)];
-    cloth.quad(at(a,1),at(c,1),inner(c),inner(a),lining);
-   }
-   thread3(metal,sampleLine(56,t=>at(t*tau,1)),.0021,trim);
-   for(let j=0;j<2;j++)thread3(metal,sampleLine(48,t=>[(.07+j*.005)*sin(tau*t),1.473-.007*cos(tau*t)-.002*j,(.071+j*.006)*cos(tau*t)]),.0039,j?lining:trim)
+ // Standing collar with a dipped front, followed by a bias cut yoke.
+ // Each band shares its edge with the next so the throat stays closed.
+ const collar=[
+  [.056,.049,1.472,.024,lining],
+  [.078,.078,1.474,.024,ivory],
+  [.082,.082,1.471,.024,lining],
+  [.086,.086,1.461,.024,trim],
+  [.087,.088,1.457,.024,robe],
+  [.102,.113,1.447,.029,lining],
+  [.138,.157,1.426,.042,mantle],
+  [.177,.2,1.411,.066,lining],
+  [.182,.202,1.409,.068,trim],
+  [.184,.196,1.404,.068,shadow],
+  [.162,.145,1.379,.045,lining]
+ ];
+ const fold=(a,j)=>{
+  const [w,d,h,drop]=collar[j],front=Math.max(0,cos(a));
+  const pleat=.003*sin(5*a+.18*j)*Math.min(j/6,1);
+  const rear=Math.max(0,-cos(a)),outer=clamp((j-4)/4,0,1);
+  return [(w+pleat)*sin(a),h-drop*front**3+.004*sin(a*2)-.009*sin(a)**2-.047*rear*outer,
+   (d+pleat-.01*rear*outer)*cos(a)-.004]
+ };
+ for(let j=0;j<collar.length-1;j++){
+  for(let i=0;i<64;i++){
+   const a=tau*i/64,c=tau*(i+1)/64;
+   cloth.quad(fold(a,j),fold(c,j),fold(c,j+1),fold(a,j+1),collar[j][4],.96+.08*cos(a*6+j))
   }
-  for(let i=0;i<56;i++)for(let k=0;k<4;k++){
-   const a=i*tau/56,c=(i+1)*tau/56;
-   cloth.quad(at(a,k/4),at(c,k/4),at(c,(k+1)/4),at(a,(k+1)/4),j===3?robe:j===2&&id!==2?mantle:lining,.76+.23*sin(k*.92))
-  }
-  thread3(metal,sampleLine(54,t=>at(t*tau,0)),.0023,j===0||j===3?trim:mantle)
+  if(j===2||j===8)thread3(metal,sampleLine(64,t=>fold(t*tau,j)),.0019,trim)
  }
+ // Linked diamonds sewn into the wide band of the collar.
+ const stitch=(a,t)=>{
+  const p=fold(a,6),q=fold(a,7);
+  return [p[0]*(1-t)+q[0]*t+.0015*sin(a),p[1]*(1-t)+q[1]*t+.0019,p[2]*(1-t)+q[2]*t+.0018*cos(a)]
+ };
+ for(let j=-8;j<=8;j++){
+  const a=j*.131;
+  thread3(metal,[stitch(a-.063,.5),stitch(a,.18),stitch(a+.063,.5),stitch(a,.82),stitch(a-.063,.5)],.0011,trim,.0011,4);
+  if(j%2===0)metal.rock(...stitch(a,.5),.0024,.0024,.0024,ivory,1)
+ }
+ const shoulder=fittedShoulder(id,[armor,'#926438',trim,lining,mantle,gem,shadow,ivory],plated);
  for(const arm of arms){
-  const s=arm.s,x=.236*broad*s,plate=new Batch(),cuff=new Batch();
-  // The articulated shoulder shell wraps around the deltoid. Trim and bosses move with it.
-  if(!plated){
-   // Embroidered shoulder capes: lotus lobes, scalloped clouds and petal tassels.
-   const scallops=[6,4,0,7][id];
-   const shape=(a,t)=>{
-    const petals=.5+.5*cos(scallops*a),bulge=sin(PI*t);
-    const w=(.105+.014*bulge)*(.42+.58*Math.sin(t*1.67));
-    return [x*(.942+.224*t)+s*w*sin(a),1.45-.137*t-.066*petals*t*t+.028*sin(a)*t,.012+(w+.009)*cos(a)]
-   };
-   for(let i=0;i<84;i++)for(let j=0;j<12;j++){
-    const a=tau*i/84,c=tau*(i+1)/84,u=j/12,v=(j+1)/12;
-    plate.quad(shape(a,u),shape(c,u),shape(c,v),shape(a,v),j===10?trim:j===11?lining:mantle,.96+.16*cos(a*scallops))
-   }
-   plate.rock(x,1.412,.015,.086,.054,.088,mantle,4);
-   for(let k=0;k<scallops;k++){
-    const a=tau*k/scallops;
-    for(let s of [-1,1])thread3(plate,sampleLine(14,t=>shape(a+s*sin(PI*t)*2.29/scallops,.21+.59*t)),.0028,trim,.0019);
-    const [X,Y,Z]=shape(a,1);
-    if(id===3){
-     thread3(plate,[[X,Y,Z],[X,Y-.042,Z]],.0022,trim);
-     plate.rock(X,Y-.044,Z,.007,.013,.007,gem,2)
-    }
-   }
-   jewel(plate,x*1.123,1.348,.145,.03)
-  }else{
-  for(let j=0;j<3;j++){
-   const shell=(a,v)=>{
-    const outside=(1+sin(a))*.5;
-    const r=1-.16*v+.034*cos(PI*(2*v-1));
-    const w=(.114+.006*j)*r;
-    const e=(id===4?.051:id===3?.03:.013)*outside*outside;
-    return [x*(1.203-.082*j-.083*v)+s*w*sin(a),1.217+.062*j+.088*v+e+.013*cos(4*a)*outside,.022+(.123+.006*j)*r*cos(a)]
-   };
-   for(let k=0;k<42;k++)for(let l=0;l<5;l++){
-    const a=k*tau/42,c=(k+1)*tau/42;
-    plate.quad(shell(a,l/5),shell(c,l/5),shell(c,(l+1)/5),shell(a,(l+1)/5),l===0?lining:j===1?armor:plated?armor:mantle,.72+.18*sin(PI*l/4)+.197*j)
-   }
-   for(let v of [0,.149])thread3(plate,sampleLine(44,t=>shell(t*tau,v)),v?.002:.0048,trim);
-   for(let k=0;k<13;k++){
-    const a=-.41+k*.326;
-    const curve=sampleLine(8,t=>shell(a+.302*t,.202+.314*sin(PI*t)));
-    thread3(plate,curve,.0023,trim,.0023,4);
-    plate.rock(...shell(a,.283),.0045,.0044,.0043,ivory,1)
-   }
-  }
-  plate.rock(x,1.428,.013,.103,.054,.124,armor,4);
-  for(let k=0;k<6;k++){
-   const a=k*.016;
-   strand(plate,[[x-s*.091,1.439,.099-a],[x,1.477+.005*k,.066-a],[x+s*(.104+.009*k),1.449+.008*k,.038-a],[x+s*(.131+.007*k),1.449+.014*k,.009-a]],.009,k===0||k===5?trim:armor,.0009,9)
-  }
-  jewel(plate,x+s*.037,1.37,.157,.038);
-  jewel(plate,x*1.06+s*.116,1.39,.014,.038,s);
-  }
-  const upper=smoothHero(plate,plated?.4:.73,plated?.47:.07);
-  upper.position.set(-x,-1.37,0);arm.upper.add(upper);
+  const s=arm.s,x=.236*broad*s,cuff=new Batch();
+  const cap=s===1?shoulder:shoulder.clone();
+  cap.scale.set(s*broad,1,1);arm.upper.add(cap);
   for(let j=0;j<6;j++){
-   const y=.947+.021*j,w=.063+.0026*j,X=x*(1.337+j*.009),z=.102-.009*j;
+   const y=.947+.021*j,w=.067+.0031*j,X=x*(1.337+j*.009),z=.102-.009*j;
    tailor(cuff,[[y,w,w,X,z],[y+.006,w+.001,w+.001,X,z],[y+.023,w+.003,w+.003,X,z-.01]],[j%2===0?trim:lining,armor],.011,18)
   }
   for(let j=0;j<4;j++)cuff.rock(x*1.365+s*.075,.979+.022*j,.094-.011*j,.004,.005,.005,trim,2);
@@ -446,7 +442,7 @@ function heroDress(id,torso,arms,body,broad,robe,mantle){
  if(id===0){
   for(let k=0;k<40;k++){
    const a=tau*k/40;
-   metal.rock(.205*sin(a),1.306-.143*cos(a),.214*cos(a),.018,.019,.02,k%5?'#713721':gold,3)
+   metal.rock(.191*sin(a),1.302-.141*cos(a),.215*cos(a),.018,.019,.02,k%5?'#713721':gold,3)
   }
   jewel(metal,0,1.124,.215,.039)
  }else if(id===1||id===3){
@@ -458,13 +454,15 @@ function heroDress(id,torso,arms,body,broad,robe,mantle){
    strand(metal,[[s*.034,1.263,.184],[s*.091,1.266+.015*j,.153],[s*(.136+.009*j),1.289+.019*j,.134],[s*.174,1.307+.022*j,.108]],.006,j%2?trim:armor)
  }
  if(id===2)for(let k=0;k<2;k++){
-  const point=(t,v)=>[-.054-.391*t,1.667-.331*t+.04*sin(8*t+k*2)+v,-.123-.145*t+.028*cos(t*12+k)];
+  const point=(t,v)=>[-.034-.384*t,1.669-.331*t+.04*sin(8*t+k*2)+v,-.117-.17*t+.026*cos(t*12+k)];
   for(let i=0;i<28;i++){
    const l=i/28,h=(i+1)/28;
    body.quad(point(l,0),point(l,.027),point(h,.027),point(h,0),lining)
   }
  }
- torso.add(smoothHero(cloth,.71));torso.add(smoothHero(metal,.348,.47))
+ const coat=new T.Group();
+ coat.scale.set(.835,1,.825);
+ coat.add(smoothHero(cloth,.71),smoothHero(metal,.348,.47));torso.add(coat)
 }
 // Stitchwork follows the same moving cloth vertices as the cape, including at a gallop.
 function heroEmbroidery(b,id,point,rows,cols){
