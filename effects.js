@@ -26,6 +26,7 @@ const townScore=(()=>{
 })();
 const gameAudio=(()=>{
  const clips={
+  excavation:'assets/sfx/excavation.mp3',sawmill:'assets/sfx/sawmill.mp3',
   incantations:'assets/sfx/incantations.mp3',
   hoof0:'assets/sfx/hoof0.mp3',hoof1:'assets/sfx/hoof1.mp3',hoof2:'assets/sfx/hoof2.mp3',
   hoof3:'assets/sfx/hoof3.mp3',hoof4:'assets/sfx/hoof4.mp3',hoof5:'assets/sfx/hoof5.mp3',
@@ -37,9 +38,12 @@ const gameAudio=(()=>{
   arrow:'assets/sfx/arrow.mp3',spell:'assets/sfx/spell.mp3',burst:'assets/sfx/burst.mp3',snarl:'assets/sfx/snarl.mp3'
  };
  const key='jiuzhou.effects',samples=new Map(),voices=new Map();
+ const surroundings=new Map();
+ let nextListen=0;
  let enabled=true,output;
  try{enabled=localStorage.getItem(key)!=='off'}catch{}
  function stop(previewOnly=false){
+  if(!previewOnly)surroundings.clear();
   for(const [voice,preview] of voices){
    if(previewOnly&&!preview)continue;
    voice.stop();voices.delete(voice)
@@ -61,6 +65,45 @@ const gameAudio=(()=>{
  window.addEventListener('pointerdown',unlock,true);
  window.addEventListener('keydown',unlock,true);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
+ // Listen from the moving rider. Overlapping sites share one loop per sound.
+ function landscape(ms){
+  if(!enabled||!output||ms<nextListen||audioCtx.state!=='running')return;
+  nextListen=ms+85;
+  const targets=new Map(),now=audioCtx.currentTime;
+  if(G&&stage===worldView&&mapMode&&!townView&&!modal&&!heroGallery&&!pending&&!document.hidden&&screenEl.hidden&&!G.finished){
+   const h=me(),rider=h.n>=0&&heroModels[modelIndex(h)];
+   if(rider?.visible)for(const n in G.works){
+    const {kind}=G.works[n],site=land.plots[n];
+    if(kind===1||!site)continue;
+    const dx=site.x-rider.position.x,dz=site.z-rider.position.z,d=Math.hypot(dx,dz);
+    if(d>=5)continue;
+    const name=kind===2?'sawmill':'excavation';
+    if(!samples.has(name)||targets.get(name)?.distance<=d)continue;
+    const volume=(kind===2?.036:.038)*Math.min(1,(5-d)/3);
+    targets.set(name,{distance:d,volume,pan:(dx*Math.cos(yaw)-dz*Math.sin(yaw))*.14})
+   }
+  }
+  for(const [name,target] of targets){
+   if(!surroundings.has(name)){
+    const voice=audioCtx.createBufferSource(),gain=audioCtx.createGain();
+    const stereo=audioCtx.createStereoPanner?.();
+    voice.buffer=samples.get(name);voice.loop=true;gain.gain.value=0;
+    voice.connect(gain);
+    if(stereo)gain.connect(stereo).connect(output);else gain.connect(output);
+    voice.start(0,Math.random()*voice.buffer.duration);
+    voices.set(voice,false);voice.onended=()=>voices.delete(voice);
+    surroundings.set(name,{voice,gain,stereo})
+   }
+   const loop=surroundings.get(name);
+   loop.last=now;
+   loop.gain.gain.setTargetAtTime(target.volume,now,.16);
+   loop.stereo?.pan.setTargetAtTime(target.pan,now,.12)
+  }
+  for(const [name,loop] of surroundings)if(!targets.has(name)){
+   loop.gain.gain.setTargetAtTime(0,now,.085);
+   if(now-loop.last>.55){loop.voice.stop();surroundings.delete(name)}
+  }
+ }
  function play(name,gain,rate=1,pan=0,delay=0,preview=false){
   const buffer=samples.get(name);
   if(!enabled||document.hidden||!buffer||audioCtx.state!=='running')return;
@@ -223,5 +266,5 @@ const gameAudio=(()=>{
    if(impact==='clash')cue('thud',.22,.82,pan)
   }
  }
- return {button,toggle,march,combat,attack,stop,browse,stopPreview:()=>stop(true),incantation,silenceCast,castLoading}
+ return {button,toggle,march,landscape,combat,attack,stop,browse,stopPreview:()=>stop(true),incantation,silenceCast,castLoading}
 })();

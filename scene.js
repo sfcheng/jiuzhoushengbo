@@ -448,7 +448,8 @@ function updateCamera(){
  cam.updateProjectionMatrix();cam.updateMatrixWorld()
 }
 function draw(ms){
- requestAnimationFrame(draw);if(heroGallery||modal==='rank'||!stage||!get('screen').hidden||document.hidden)return;
+ requestAnimationFrame(draw);gameAudio.landscape(ms);
+ if(heroGallery||modal==='rank'||!stage||!get('screen').hidden||document.hidden)return;
  let dt=Math.min(.065,(ms-tick)*.001),moving=heldKeys.size;
  if(ms-tick<32&&!entrance&&!redraw&&!moving&&!motion.length&&!fx.length)return;tick=ms;
  if(townView){townFrame(ms,dt);return}

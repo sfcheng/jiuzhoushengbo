@@ -4,7 +4,7 @@ const dailySteps=12;
 // The thresholds are cumulative. Deriving the level keeps saves and previews
 // consistent even when a single encounter awards several levels at once.
 const levelXP=[0,1000,2000,3200,4600,6200,8000,10000,12200,14700,17500,20600,24300,28800,34100];
-const chestRewards=[{gold:10000,xp:500},{gold:15000,xp:1000},{gold:20000,xp:1500}];
+const chestRewards=[{gold:1000,xp:500},{gold:1500,xp:1000},{gold:2000,xp:1500}];
 const heroLevel=xp=>1+levelXP.findLastIndex(min=>xp>=min);
 const levelDamage=xp=>(heroLevel(xp)-1)*2;
 const skillLevels=[2,3];
@@ -299,7 +299,7 @@ function take(p,k,option){
  const full=p.xp>=levelXP.at(-1);
  if(k===9&&(option==null||full)){
   const offer=chestAt(p.n);
-  option=!full&&p.res[0]>=5000&&xpReward(p,offer.xp).up?1:0
+  option=!full&&xpReward(p,offer.xp).up?1:0
  }
  option??=0;
  let txt=loot[k]+' · ';

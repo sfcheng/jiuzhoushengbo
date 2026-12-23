@@ -225,7 +225,7 @@ console.log('target-only pickup pass');
    const h=me();h.n=+n;
    const gold=h.res[0];
    h.xp=0;take(h,9,0);
-   assert.equal(h.res[0],gold+[10000,15000,20000][tier]);
+   assert.equal(h.res[0],gold+[1000,1500,2000][tier]);
    assert.equal(h.xp,0);
    take(h,9,1);
    assert.equal(h.xp,[500,1000,1500][tier]);
