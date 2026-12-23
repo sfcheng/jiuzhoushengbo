@@ -1,7 +1,7 @@
 'use strict';
 let heroGallery=null;
 // The roster and turnaround use the same source images as the in-game faces.
-function openHeroGallery(first=2,initialMode='stand'){
+function openHeroGallery(first=2,initialMode='stand',slot=0){
  if(heroGallery)return;
  heldKeys.clear();drag=null;
  const page=document.createElement('dialog');
@@ -13,7 +13,7 @@ function openHeroGallery(first=2,initialMode='stand'){
   <button class="galleryBack">‹　返回</button></header>
  <div class="galleryRoom">
   <div class="galleryStage"><div class="galleryHalo"></div></div>
-  <div class="galleryLegend" aria-live="polite"></div>
+  <div class="lineup"></div><div class="galleryLegend" aria-live="polite"></div>
   <div class="galleryTools">
    <button class="ridePlay" hidden>暂停</button><button data-frame="horse" hidden>坐骑</button><button data-frame="face">面容</button><button data-frame="bust">半身</button><button data-frame="full">全身</button>
    <div><button aria-label="缩小" data-zoom="1.15">−</button><button aria-label="放大" data-zoom=".87">＋</button></div>
@@ -121,15 +121,19 @@ function openHeroGallery(first=2,initialMode='stand'){
   current=(i+names.length)%names.length;
   modes.forEach(m=>m.setAttribute('aria-pressed',m.dataset.mode===mode));
   cards.forEach((c,j)=>c.setAttribute('aria-pressed',j===current));
+  const people=[names[current],...companions[current]];
+  const list=find('.lineup');list.innerHTML=people.map((name,k)=>'<button aria-pressed="'+(k===slot)+'">'+name+'</button>').join('');
+  list.querySelectorAll('button').forEach((b,k)=>b.onclick=()=>{slot=k;select(current)});
+  list.hidden=mode==='art';modes[2].disabled=!!slot;
   const [sect,city]=factions[current],mounted=mode==='ride';
   const label=mounted?ridingRoster[current].name:city;
-  find('.galleryLegend').innerHTML=`<div>${badge(current)} ${sect}</div><h3>${names[current]}</h3><p>${label}</p>`;
+  find('.galleryLegend').innerHTML=`<div>${badge(current)} ${sect}</div><h3>${people[slot]}</h3><p>${label}</p>`;
   notice.textContent='';
   if(mode==='art'){setArt();return}
   if(horseClose)preset('horse');
   refresh();
-  notice.textContent=mounted?'正在载入'+label+'…':'正在载入'+names[current]+'…';
-  const jobs=[loadRider(current)];
+  notice.textContent=mounted?'正在载入'+label+'…':'正在载入'+people[slot]+'…';
+  const jobs=[loadRider(current,slot)];
   if(mounted)jobs.push(loadMount(current));
   const result=await Promise.allSettled(jobs);
   const failure=result.find(r=>r.status==='rejected');

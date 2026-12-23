@@ -126,12 +126,12 @@ function capital(id){
 // Boundaries follow the terrain. Province identity belongs to the city's
 // architecture, while the banner shows whoever controls it today.
 const regions=[
- {soil:'#dfb75c',trees:[5,5,5,2],grass:['#c48a22','#e3cb5e'],flowers:'#fff0b3'},
- {soil:'#80bfa7',trees:[0,0,4,4],grass:['#537e78','#81af96'],flowers:'#c1fff4'},
- {soil:'#89ad56',trees:[1,1,2,2],grass:['#92a335','#598652'],flowers:'#ffac6a'},
- {soil:'#bc77a2',trees:[3,6,6,3],grass:['#ae6c9e','#915184'],flowers:'#ffbdde'},
- {soil:'#ce8541',trees:[2,1,1],grass:['#d99049','#dcbd67'],flowers:'#ffe58b'},
- {soil:'#805769',trees:[7,7,0],grass:['#712631','#944239'],flowers:'#f13d23'}
+ {trees:[5,5,5,2]},
+ {trees:[0,0,4,4]},
+ {trees:[1,1,2,2]},
+ {trees:[3,6,6,3]},
+ {trees:[2,1,1]},
+ {trees:[7,7,0]}
 ];
 function provinceAt(x,z){
  const radius=land.district||8.35;

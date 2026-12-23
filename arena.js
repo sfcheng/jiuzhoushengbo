@@ -39,10 +39,35 @@ function battleLens(ar){
  cam.lookAt(a.x,a.y,a.z);
  stage.fog.near=a.distance+3;stage.fog.far=a.distance+(spellShow?18:39);
  const toggle=get('battleLens'),text=a.follow==null?'临阵视角　F':'回看全阵　F';
- if(toggle&&toggle.textContent!==text)toggle.textContent=text
+ if(toggle&&toggle.title!==text){toggle.title=text;toggle.setAttribute('aria-label',text)}
 }
 // The battlefield is the same continuous meadow under troops, highlights and scenery.
+// Keep the rampart outside the playable grid, with a clear gate for the commander.
+function siegeRampart(level){
+ const b=new Batch(),h=.55+.46*level,wall=level===3?'#545356':'#696b65',cap=level===3?'#bc8746':'#9c9888';
+ for(const side of [-1,1]){
+  if(level===1){
+   for(let j=0;j<26;j++){
+    const z=side*(1.8+.3*j);
+    b.box(0,h/2,z,.29,h,.272,j%2?'#70482d':'#845734')
+   }
+   for(const y of [.28,.82])b.box(-.15,y,side*5.55,.12,.116,7.8,'#462b1a');
+  }else{
+   b.box(0,h/2,side*5.55,.85,h,7.8,wall);
+   for(let j=0;j<5;j++)for(let k=0;k<10;k++)
+    b.box(-.426,h*(j+.5)/5,side*(2.06+k*.766),.066,h/5-.022,.741,(k+j)%3?wall:'#827e74');
+   b.box(0,h,side*5.55,1,.128,7.86,cap);
+   for(let j=0;j<9;j++)b.box(-.28,h+.207,side*(1.92+j*.9),.32,.39,.51,wall);
+   for(const z of [2,8.9]){
+    b.box(0,h*.56,side*z,1.32,h*1.12,1.42,wall);
+    pavilion(b,0,h*1.12,side*z,.82,.84,.85,level===3?'#b8702c':'#385258');
+   }
+  }
+ }
+ put(b.mesh(surface('patina')),fieldX+3.68,groundY,0)
+}
 function arenaDecor(){
+ if(pending?.wall)siegeRampart(pending.wall);
  const hills=new Batch(),stones=new Batch(),sprigs=new Batch(),{plant,flush}=nursery();
  stage.fog.color.set('#bad3d5');stage.add(mountainSky());
  const ground=new T.PlaneGeometry(144,144);ground.rotateX(-PI/2);
@@ -124,7 +149,7 @@ function fieldCommander(id,s){
  const m=put(mountedHero(id),x,groundY,0,scene);
  m.name='Commander-'+id;
  m.rotation.y=-s*PI*.5;
- attachRiderPair(id,m,()=>fightView===scene);
+ attachRiderPair(id,m,()=>fightView===scene,commander(pending,s<0?0:1)?.slot);
  let f=new Batch();pennant(f,id);
  let flag=put(f.mesh(surface('patina',{fabric:'pennant'})),x+s*1.01,groundY,-.69);
  flag.scale.setScalar(1.83);flag.rotation.y=s<0?PI:0

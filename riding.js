@@ -52,8 +52,8 @@ function seatRider(root,frame,neck,pivot,bit){
 }
 
 // Both scenes own their rigs. A battle can end before either model finishes loading.
-async function attachRiderPair(id,model,isCurrent){
- const results=await Promise.allSettled([loadRider(id),loadMount(id)]);
+async function attachRiderPair(id,model,isCurrent,slot=0){
+ const results=await Promise.allSettled([loadRider(id,slot),loadMount(id)]);
  const failure=results.find(r=>r.status==='rejected');
  if(failure||!isCurrent()){
   for(const r of results)if(r.status==='fulfilled')disposeHeroModel(r.value);

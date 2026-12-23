@@ -1,0 +1,136 @@
+/* Bronze trim and dark jade for the adventure, town and combat controls. */
+:root{--bronze-line:#c5a466;--ivory-ink:#fff0c9;--jade-base:linear-gradient(150deg,#28433f,#0c2325 64%,#182c29)}
+.commandArt{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#hud .medallion,.townTools .medallion{
+ display:grid;place-items:center;width:34px;height:34px;padding:0;border:1px solid var(--bronze-line);
+ border-radius:50%;background:radial-gradient(circle at 50% 10%,#41605a,#122928 65%);color:#ffe1a1;
+ box-shadow:0 2px 4px #0007,inset 0 0 0 2px #0d1d1d,inset 0 0 0 3px #d7ae655c
+}
+#hud .medallion:hover:enabled,.dayCommands .sunDial:hover:enabled{filter:brightness(1.25);border-color:#ffe5a5}
+#hud .medallion:active:enabled{transform:translateY(1px)}
+#hud .top,.cityTop{background:linear-gradient(180deg,#253a35,#0e2222f5 75%,#1e342fe8);border-bottom:1px solid var(--bronze-line);box-shadow:0 2px 0 #171c16,0 3px 0 #997640,0 6px 18px #0005}
+#hud .top{height:53px;gap:12px}
+.top .good small{display:none}
+.top .good svg{width:27px;height:27px}
+.top .brand{font-size:24px}
+.top .brand i{font-size:11px}
+#hud .location{top:67px;left:15px;padding:4px 16px 4px 6px;gap:8px;letter-spacing:2px;font:18px var(--kai)}
+.fieldTools{position:absolute;display:flex;gap:7px;left:16px;top:110px}
+#hud .crisis{top:155px}
+#hud .minimap{top:74px;gap:11px;scale:1;transform:none}
+#hud .minimap canvas{
+ border:2px solid #f1ce86;box-shadow:0 0 0 2px #3d2917,0 0 0 4px #96713d,0 0 0 7px #102826,0 0 0 8px #e0b869,0 7px 16px 8px #0006
+}
+.chartKeys{display:flex;gap:7px}
+#hud .house{top:292px;bottom:121px;right:14px;width:177px;border-radius:4px;background:linear-gradient(105deg,#152d2be8,#091c1de8)}
+#hud .house h4{padding:4px 7px;color:#e2bf81;font-size:17px}
+.house button.chosen{background:linear-gradient(90deg,#9d703a77,transparent);border-left:2px solid #e3b770}
+.house button .seatIcon{border-radius:50%}
+.house .moveGauge{display:block;height:3px;margin-top:3px;width:83px;background:#061b1b}
+.house .moveGauge i{display:block;height:100%;background:linear-gradient(90deg,#429481,#acdd9b)}
+.house .tired .heroIcon,.house .tired .face{filter:grayscale(.8);opacity:.75}
+#hud .footbar{bottom:12px;right:14px;left:auto;justify-content:flex-end;align-items:flex-end}
+.dayCommands{display:flex;align-items:center;color:var(--ivory-ink);gap:14px}
+.dayCommands{padding:4px 5px 4px 15px;border:1px solid var(--bronze-line);border-radius:10px 50px 50px 10px;background:var(--jade-base);gap:15px;box-shadow:0 4px 10px #0007,inset 0 0 0 3px #142122,inset 0 0 0 4px #856532}
+.dayCommands>div{display:grid;justify-items:center;gap:6px;font:16px var(--kai)}
+.dayCommands .sunDial{
+ position:relative;display:grid;place-items:center;align-content:center;padding:0;min-width:0;width:93px;height:93px;
+ background:radial-gradient(ellipse at 50% 34%,#aa542b,#7a321f 54%,#47180e 86%);border:3px double #f3ca73;border-radius:50%;
+ box-shadow:0 0 0 2px #342418,0 0 0 4px #c09b58,inset 0 0 0 4px #471b1199,inset 0 0 0 5px #ebba665e;
+ color:#ffeabd;font:17px var(--kai);text-shadow:0 1px 3px #501a05
+}
+.sunDial svg{position:absolute;top:4px;width:53px;height:53px;fill:#ffd481;filter:drop-shadow(0 1px 3px #ff8c3299)}
+.sunDial span{margin-top:37px}
+#hud .continueRoute{display:flex;align-items:center;gap:10px;color:#ffd285}
+#hud .tipbar{border:1px solid #c7a468aa;box-shadow:0 2px 16px #09161380;border-radius:4px}
+.troopRecord{display:flex;align-items:center;gap:20px;margin:14px 0}
+.troopRecord img.model{width:110px;height:120px;object-fit:cover;margin:0;border:1px solid #d3af65;border-radius:5px}
+.troopRecord dl{display:grid;grid-template-columns:repeat(2,1fr);gap:9px 15px;flex:1}
+.troopRecord dt{color:#c9b997;font:14px var(--kai)}
+.troopRecord dd{font:20px Georgia;margin:0;color:var(--ivory-ink)}
+#hud .nextUnit.inspected{outline:2px solid #ffd27c;outline-offset:1px;transform:translateY(-5px)}
+#hud .turnTrack{max-width:41vw;overflow-x:auto;padding:10px 4px 5px;scrollbar-width:thin;scrollbar-color:#b08952 #111a14aa}
+#hud .turnTrack .nextUnit{flex:none}
+#hud .commands .orderKey{gap:3px}
+.commands .commandArt{width:19px;height:19px;color:#f3d592}
+@media(max-height:805px),(max-width:1040px){
+ #hud .minimap{top:65px;transform:scale(.77);transform-origin:top center;right:6px}
+ #hud .house{top:236px;bottom:104px;width:157px;right:10px}
+ .dayCommands{transform:scale(.86);transform-origin:bottom right}
+ .commands .orderKey kbd{display:none}
+}
+@media(max-width:880px),(max-height:630px){
+ #hud .top{height:44px;gap:7px}
+ #hud .location{top:53px;font-size:16px}
+ .fieldTools{top:94px}
+ #hud .minimap{top:59px;transform:scale(.63);right:0}
+ #hud .house{top:197px;width:144px;bottom:98px}
+ #hud .house button{font-size:15px}
+ #hud .house button small{font-size:11px}
+ #hud .footbar{left:auto;right:9px}
+ .dayCommands{transform:scale(.77)}
+ #hud .tipbar{bottom:97px}
+ .top .good svg{width:21px;height:21px}
+}
+@media(max-width:730px){
+ #hud .top .brand{display:none}
+ #hud .turnTrack{max-width:96vw}
+}
+@media(max-height:520px){#hud .house{top:55px}#hud .minimap{display:none}}
+
+#hud .continueRoute{pointer-events:auto}
+.hallOrder>div:has(.recruitQuantity){flex-wrap:wrap}
+.recruitQuantity{display:flex;align-items:center;gap:5px;flex:1 1 184px}
+.recruitQuantity input{min-width:50px;flex:1;width:80px;accent-color:#deb56c;cursor:pointer}
+.recruitQuantity button{flex:none;min-width:29px;padding:5px;border:1px solid #ad905b88;background:#1b3533;color:#f9d997}
+.recruitQuantity button:hover{background:#893f24}
+.hallOrder button.hireConfirm{flex:1 1 90px;white-space:nowrap;letter-spacing:0}
+/* Initiative is one complete round, including delayed stacks. */
+#hud .turnTrack{--room:41vw;--tile:clamp(23px,calc((var(--room) - 10px)/var(--stacks) - 4px),min(4vw,57px));max-width:var(--room);scrollbar-width:thin}
+#hud .nextUnit{height:max(38px,calc(var(--tile)*1.21))}
+#hud .nextUnit.first{border-color:#f6d487}
+#hud .commands .heroSpell{display:flex;align-items:center;justify-content:center;gap:6px}
+#hud .tacticsLens{align-items:center}
+#hud .tacticsLens .effectButton{border-radius:50%;width:34px;height:34px;padding:0}
+#hud .tacticsLens button.medallion{width:34px;height:34px}
+@media(max-width:740px){#hud .turnTrack{--room:94vw;--tile:clamp(22px,calc((var(--room) - 10px)/var(--stacks) - 4px),42px)}}
+@media(max-width:940px){.commands .orderKey kbd{display:none}}
+@media(max-width:560px){.commands .orderKey .commandArt,.commands .heroSpell .commandArt{display:none}}
+.restock{display:flex;align-items:center;justify-content:center;gap:10px;background:#12262470;border:1px solid #ae894e55;font:14px/1.35 var(--kai);color:#d6c7a6;cursor:help}
+.panel.warBook{width:min(710px,95vw);padding:20px 26px}
+.warBook .heading{margin-bottom:12px;padding-bottom:12px}
+.warBook .actions{margin-top:12px}
+.campHero,.campStats,.campArt,.campArmy,.campGear section b,.campGear .sealedSlot,.campStats span,.factionSample{display:flex;align-items:center;gap:10px}
+.campHero{gap:22px}
+.campHero .xpMeter{flex:1;margin:0}
+.campFace{padding:0}
+.campStats{border-block:1px solid #c8a56744;justify-content:space-evenly;padding:9px 0;margin:16px 0}
+.campStats span,.campArt b,.campGear b,#rankFacts b{font:18px var(--kai);color:#f6d291}
+.campStats svg,.campGear svg{width:22px;height:22px}
+.campArmy,.factionSample{justify-content:center}
+.campArmy button{display:grid;place-items:center;gap:5px;position:relative;flex:1;max-width:110px;background:#09191899;padding:5px;border:1px solid #cba36a55;color:var(--ivory-ink);font:16px var(--kai)}
+.campArmy button:hover,.campArmy button[aria-pressed=true]{border-color:#f0cb8e;background:#723a24}
+.campArmy strong{position:absolute;bottom:26px;right:6px;font:bold 16px Georgia;padding:2px 7px;background:#0a1719e0}
+.campArmy img.model{width:100%;height:82px;margin:0;border:none}
+#rankFacts{padding:11px;text-align:center;font:16px var(--kai)}
+#rankFacts small,.campGear small,.campArt small{font:14px/1.5 var(--kai);color:#e3d9bf}
+#rankFacts small{display:block}
+.campArt{padding:10px 13px;background:linear-gradient(90deg,#5b3727,#331e1338);border-left:2px solid #d3ae65}
+.campArt b,.campArt svg{flex:none}
+.campGear{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin-top:10px}
+.campGear section{display:grid;gap:6px}
+.campGear section>div{background:#102627;padding:8px 10px;border:1px solid #a9895f55}
+.campGear .sealedSlot{color:#b6af98}
+.campGear .sealedSlot svg{opacity:.45}
+.campGear small{display:block;margin:4px 0 0 32px}
+.factionSample{margin-top:14px;gap:clamp(5px,2vw,28px)}
+.factionSample>div{display:grid;gap:5px;justify-items:center}
+.factionSample .model{width:clamp(36px,6vw,62px);height:clamp(36px,6vw,62px);margin:0;border-radius:50%}
+@media(max-width:620px){
+ .campArmy{gap:3px}
+ .campArmy button{font-size:12px;padding:1px}
+ .campArmy img.model{height:54px}
+ .campArmy strong{font-size:12px;bottom:19px;right:2px}
+ .factionSample small{display:none}
+ .campArt{flex-wrap:wrap}
+}

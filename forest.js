@@ -107,7 +107,7 @@ function woodyForm(pine,lean,seedValue){
 function plantForm(type,v){
  const pine=type===0,rr=seed(v*311+type*521+17),pos=[],uv=[],tint=[],norm=[],indices=[];
  const palette=[['#27443b','#4c6241','#7a8946'],['#3d552f','#698732','#b6ae4d'],['#863311','#bc5923','#eea23a'],['#9d5960','#d19179','#ffe2c9'],['#2c453d','#65907f','#dfebe8']];
- palette.push(['#854510','#dc8e12','#ffe577'],['#401d46','#894d8c','#e588bf'],['#391428','#8a1625','#d23521']);
+ palette.push(['#766038','#b18c3e','#dcc074'],['#47332e','#83494a','#bc8078'],['#41322a','#77432d','#ae5935']);
  const colors=palette[type>3?type:[8,11].includes(land.map)?4:type],lean=rr()*.14-.07;
  function sprig(x,y,z,ang,up,len,width,dye,lum){
   const ex=sin(ang),ez=cos(ang),h=sin(up),w=cos(up),twist=(rr()-.5)*.75;
@@ -251,19 +251,18 @@ function greenBelt(clear,shade,plant,b){
   const brush=patches.get(key);
   let reeds=bank(x,z)<.29;
   let h=(.027+seeds()**1.7*.155)*(reeds?1.77:.88);
-  let dye=choose([8,11].includes(land.map)?['#919c85','#c4c4aa']:['#6d7538','#c0b960','#959345','#b99c52','#71823f']);
-  const area=provinceAt(x,z);
-  if(area&&seeds()<area.strength)dye=choose(regions[area.id].grass);
+  const snow=land.map===8||land.map===11;
+  const dye=choose(snow?['#9a9987','#bab9aa']:land.map===2?['#ab915d','#bdab7e']:['#6d7538','#a29c61','#959345','#ac975e','#71823f']);
   for(let j=0;j<11;j++){
-   let X=x+.127*seeds(),Z=z+.105*seeds(),a=j*2.399+i,k=h*(.45+seeds()*.77),w=.0032+.004*seeds();
+   let X=x+.127*seeds(),Z=z+.105*seeds(),a=j*2.399+i,k=h*(.45+seeds()*.77),w=.005+.0055*seeds();
    let base=ground(X,Z)-.007,dx=.49*k*cos(a)+k*.19,dz=.48*k*sin(a);
    let px=w*sin(a),pz=-w*cos(a);
    let A=[X-px,base,Z-pz],B=[X+px,base,Z+pz],
      C=[X+.32*dx+px*.56,base+k*.67,Z+.32*dz+pz*.56],D=[X+.32*dx-px*.56,base+k*.67,Z+.32*dz-pz*.56],E=[X+dx,base+k,Z+dz];
    for(let q of [A,B,D,B,C,D,C,E,D])brush.vert(...q,dye,q===A||q===B?.15:q===E?1.39:.822)
   }
-  if(i%7===0){
-   let c=area?regions[area.id].flowers:i%3?'#f3e5ae':'#b6a0ce';
+  if(!snow&&land.map!==2&&i%7===0){
+   const c=i%3?'#eee1b9':'#b6a0ce';
    for(let j=0;j<4;j++){
     let X=x+.14*seeds(),Z=z+.154*seeds();
     for(let a=0;a<6;a++){
@@ -278,7 +277,7 @@ function greenBelt(clear,shade,plant,b){
  for(const brush of patches.values()){
   const g=brush.mesh(grass);
   g.castShadow=false;g.geometry.computeBoundingSphere();
-  // Grass is subpixel in the distant mist and in water reflections.
+  // Skip blades that are too small to resolve or appear only in reflections.
   g.layers.set(1);stage.userData.meadows.push(g);stage.add(g)
  }
 }
@@ -287,7 +286,7 @@ function meadowDetail(camera){
  for(const patch of worldView.userData.meadows){
   const g=patch.geometry,b=g.boundingSphere;
   const d=camera.position.distanceTo(b.center)-b.radius;
-  const density=clamp((42-d)/23,0,1);
+  const density=clamp((58-d)/31,0,1);
   patch.visible=density>0;
   g.setDrawRange(0,3*Math.floor(g.attributes.position.count*density/3))
  }

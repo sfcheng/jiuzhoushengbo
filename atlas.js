@@ -21,11 +21,13 @@ function channelWidth(map,z,expanded){
  const lake=[3,7,10].includes(map);
  return 1.19+.28*Math.sin(z*.41)+(lake?(expanded?1.61+1.29*Math.cos(z*.235+map):1.85):0)
 }
-function geography(map,version=4){
- if(version<3)return legacyGeography(map);
- const wide=version>=4,size=Math.floor(map/3),R=(wide?[50,62,74,86]:[24,29,35,41])[size],rng=seed(map*471+41);
- const pts=[],links=[],drops={},guards={},shrines={},forks=[],hubs=[],passes=[];
- const land={map,size,R,pts,links,drops,guards,shrines,forks,hubs,extent:Math.max(48,R+21),district:9.6+size*1.12};
+const mapVersion=6;
+function geography(map,version=mapVersion){
+ if(version<3){const legacy=legacyGeography(map);return placeWorks(legacy,legacy.passes)}
+ const kunlun=map===11&&version>=6;
+ const wide=version>=4,size=Math.floor(map/3),R=kunlun?105:(wide?[50,62,74,86]:[24,29,35,41])[size],rng=seed(map*471+41);
+ const pts=[],links=[],drops={},guards={},forks=[],hubs=[],passes=[];
+ const land={map,size,R,pts,links,drops,guards,forks,hubs,extent:Math.max(48,R+21),district:9.6+size*1.12};
  function dot(x,z){
   const n=pts.length;pts.push({x,z,n,to:[]});return n
  }
@@ -50,7 +52,7 @@ function geography(map,version=4){
   hubs.push(dot(hx,hz));
   passes.push(dot(side*R*(middle?.625:.50+delta*.32),middle?hz+R*(i===1?-.16:.16):sign*R*(.34+rng()*.085)));
  }
- // Keep temples out of the junctions, even in the narrow northern passes.
+ // Keep mines out of the junctions, even in the narrow northern passes.
  for(const n of passes){
   const p=pts[n],anchors=[...forks,...hubs,...passes.filter(v=>v!==n)];
   let best=Infinity,place;
@@ -116,7 +118,6 @@ function geography(map,version=4){
   drops[approach[3]]=2;
   const local=road(forks[i],passes[i],side*(1+rng()));
   drops[local[Math.max(1,Math.floor(local.length*.42))]]=i%2?1:0;
-  shrines[passes[i]]={owner:-1,type:0,start:forks[i],end:hubs[i]};
   guard(passes[i],4,1);
   const high=road(passes[i],hubs[i],.95*side);
   drops[mid(high)]=i%2?4:5;
@@ -164,6 +165,46 @@ function geography(map,version=4){
    }
   }
   occupied.push(n)
+ }
+ // Append additional provinces without renumbering old saves.
+ if(version>=5&&size>=2)for(let i=0;i<6;i++){
+  const home=pts[cities[i]],angle=Math.atan2(home.z,home.x);
+  const gap=kunlun?34:12;
+  let site,best=-Infinity;
+  for(let j=0;j<72;j++){
+   const a=angle+(j%2?1:-1)*(.72+Math.floor(j/2)*.072);
+   const x=home.x+gap*Math.cos(a),z=home.z+gap*Math.sin(a);
+   if(Math.hypot(x,z)>R-(kunlun?7:1)||Math.abs(x)<9||pts.some(p=>Math.hypot(p.x-x,p.z-z)<5.2))continue;
+   const rivals=cities.filter((n,j)=>j!==i&&(kunlun||j<6));
+   const score=Math.min(...rivals.map(n=>dist(pts[n],{x,z})));
+   if(score>best){best=score;site={x,z}}
+  }
+  if(site==null)throw Error('Missing second city');
+  const n=dot(site.x,site.z);cities.push(n);
+  for(const s of [-1,1])for(const t of [-1,1])corners.push({x:site.x+3.44*s,z:site.z+3.02*t});
+  road(n,kunlun?passes[i]:forks[i],.4);road(n,cities[i],-.37)
+ }
+ return placeWorks(land,passes)
+}
+// Road IDs stay stable across saves. Each home region has four ordinary
+// producers, with guarded deposits of rare materials farther inland.
+function placeWorks(land,passes){
+ const {pts,cities,forks,drops,guards,map}=land,works=land.works={};
+ for(const [i,n] of passes.entries())works[n]={kind:4+(i+map)%2,owner:-1};
+ const blocked=[...Object.keys(drops),...Object.keys(guards),...passes].map(n=>pts[n]);
+ const choices=pts.filter(p=>!cities.includes(p.n)&&!forks.includes(p.n)&&p.to.length===2&&
+  Math.abs(p.x-channel(map,p.z))>channelWidth(map,p.z,true)+1.8&&
+  cities.every(n=>dist(p,pts[n])>5.2)&&blocked.every(q=>dist(p,q)>1.95));
+ const placed=passes.map(n=>pts[n]);
+ for(const kind of [2,3,1,0])for(const [i,n] of forks.entries()){
+  const origin=pts[n],target=[13,10,4,6][kind]*land.R/50;
+  let best=Infinity,site;
+  for(const p of choices){
+   const d=dist(p,origin),value=Math.abs(d-target)+.2*d;
+   if(value>=best||placed.some(q=>dist(p,q)<4))continue;
+   best=value;site=p
+  }
+  if(site){works[site.n]={kind,owner:-1};placed.push(site)}
  }
  return land
 }

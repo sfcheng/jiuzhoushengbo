@@ -36,6 +36,15 @@ const cityPlans=[
   nodes:[[.53,.35,1.41,0,1.32]],roads:[[5,7,2.35],[7,3,2.66],[7,4,1.61],[0,4],[0,5],[3,2],[1,2],[1,7],[1,6],[5,6]]
  }
 ];
+// Add the inn and armory before the non-interactive landings.
+const armories=[[4.55,7.8,.58,-.29],[3.64,1.35,2.86,-.22],[-4.34,7.25,.51,.26],[5.06,7.21,.65,-.36],[.51,7.46,.51,-.07],[2.77,6.28,.89,-.24]];
+const inns=[[-4.55,7.8,.58,.29],[-3.32,7.52,1.25,.26],[4.85,8.22,.53,-.22],[-3.28,1.89,.62,.35],[4.68,.82,.67,-.39],[-6.52,7.67,.74,.31]];
+cityPlans.forEach((plan,i)=>{
+ plan.sites.push([...inns[i],1.85,2.73],[...armories[i],1.63,2.67]);
+ if(plan.river)return;
+ for(const edge of plan.roads)for(let k=0;k<2;k++)if(edge[k]>=7)edge[k]+=2;
+ plan.roads.push([7,[6,5,6,5,1,5][i]],[8,[5,2,5,1,1,1][i]])
+});
 function realmScenery(t){
  const {id,plan}=t,b=new Batch(),stonework=new Batch(),grove=nursery();
  t.motion=[];t.walks=[];
@@ -221,7 +230,7 @@ function lotusLake(t,b,plant){
   for(let j=0;j<5;j++){
    const X=s*(2.481+j*1.284);
    parapet(b,X,.396,9.046,X+1.28*s,.396,9.046,true);
-   if(j%2===0)stupa(b,X,.437,8.769,.316,2)
+   if(j%2===0&&!(s<0&&j===2))stupa(b,X,.437,8.769,.316,2)
   }
   for(let j=0;j<18;j++){
    const X=s*(2.17+rand()*5.08),Z=10.16+rand()*2;
@@ -251,7 +260,7 @@ function lotusLake(t,b,plant){
  marble(b,0,1.998,-6.79,4.23,3.39,'#9a794e');
  stairway(b,0,1.988,-3.39,5.7,1.507,2.73,15);
  for(let s of [-1,1]){
-  for(let [x,z,r,h] of [[11.3,-6.8,2.32,5],[11.7,.92,2,4.84],[11.6,6.31,2.53,4.13],[6.2,-10.4,2.51,4.65],[4.88,8.81,1.38,2.51]]){
+  for(let [x,z,r,h] of [[11.3,-6.8,2.32,5],[11.7,.92,2,4.84],[11.6,6.31,2.53,4.13],[6.2,-10.4,2.51,4.65]]){
    b.rock(x*s,-.34,z,r,1.1,r,'#867553',2);
    for(let i=0;i<4;i++)plant(x*s+sin(i),.38,z+cos(i),h*(.6+.67*rand()),i%3?1:2)
   }

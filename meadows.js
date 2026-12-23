@@ -4,9 +4,6 @@ function connectMeadows(){
  const step=land.wide?.76:.52,radius=land.R+5,width=2*Math.ceil(radius/step)+1;
  const start=mapSites.length,half=(width-1)/2;
  const bins=new Map(),key=(x,z)=>Math.floor(x)+256*Math.floor(z);
- for(const n of Object.keys(G.shrines)){
-  const {x,z}=mapSites[n];land.obstacles.push({x,z,r:.81})
- }
  for(const o of land.obstacles){
   for(let x=Math.floor(o.x-o.r);x<=o.x+o.r;x++)for(let z=Math.floor(o.z-o.r);z<=o.z+o.r;z++){
    const k=key(x,z);if(!bins.has(k))bins.set(k,[]);
@@ -21,6 +18,7 @@ function connectMeadows(){
   if(near)for(const o of near)if((x-o.x)**2+(z-o.z)**2<o.r*o.r)return false;
   return true
  }
+ land.clearGround=clear;
  const id=(i,j)=>start+(j+half)*width+i+half;
  function link(a,b){
   if(!b?.open)return;
@@ -35,7 +33,7 @@ function connectMeadows(){
   if(p.open)for(const [u,v] of offsets)link(p,mapSites[id(i+u,j+v)])
  }
  for(let n=0;n<start;n++){
-  const p=mapSites[n],a=G.shrines[n]?{...p,z:p.z+1}:p;
+  const a=mapSites[n];
   if(!clear(a.x,a.z))continue;
   const i=Math.round(a.x/step),j=Math.round(a.z/step);
   for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++){
@@ -69,7 +67,7 @@ function connectMeadows(){
   }
   return best
  }
- for(const p of G.ps)p.n=recover(p.n);
+ for(const p of fieldHeroes()){p.n=recover(p.n);if(p.goal!=null)p.goal=recover(p.goal)}
  G.goal=recover(G.goal)
 }
 function selectGround(v){
@@ -81,32 +79,110 @@ function selectGround(v){
  if(best!=null)selectNode(best,false);
  else{selectNode(null);toast('此处无法落脚，请选择附近的草地或道路')}
 }
+// The player's route uses ground distance as well as movement points. A
+// short hop between a road and the grass shouldn't force a long detour.
+function riderSearch(start,sites,allies,blocked,prev){
+ const cost=new Float64Array(sites.length).fill(Infinity),heap=[];
+ const occupied=new Set(allies);
+ function push(n,d){
+  let i=heap.length;
+  while(i){
+   const parent=(i-1)>>1;
+   if(heap[parent].d<=d)break;
+   heap[i]=heap[parent];i=parent
+  }
+  heap[i]={n,d}
+ }
+ cost[start]=0;push(start,0);
+ while(heap.length){
+  const {n:a,d}=heap[0],last=heap.pop();
+  if(heap.length){
+   let i=0;
+   while(i*2+1<heap.length){
+    let c=i*2+1;
+    if(c+1<heap.length&&heap[c+1].d<heap[c].d)c++;
+    if(heap[c].d>=last.d)break;
+    heap[i]=heap[c];i=c
+   }
+   heap[i]=last
+  }
+  if(d>cost[a]||blocked[a]&&a!==start)continue;
+  const u=sites[a];
+  for(const n of u.to){
+   if(occupied.has(n)||cost[n]<=d)continue;
+   const v=sites[n],dx=v.x-u.x,dz=v.z-u.z;
+   const score=d+.26+Math.sqrt(dx*dx+dz*dz)+(v.grass?.006:0);
+   if(score>=cost[n])continue;
+   cost[n]=score;prev[n]=a;push(n,score)
+  }
+ }
+}
+// Use the same line of sight for the drawn dots and for the mount. Retain
+// the real stopping nodes for movement charges, encounters and saves.
+function ridingLine(hero,nodes){
+ const stops=[hero.n,...nodes].map(n=>mapSites[n]);
+ if(!land.clearGround||nodes.length<2)return stops;
+ const avoid=fieldHeroes().filter(h=>h!==hero).map(h=>mapSites[h.n]);
+ for(const n in G.guards)avoid.push(mapSites[n],guardSpot(mapSites[n]));
+ function visible(a,b){
+  const len=dist(a,b),count=Math.max(1,Math.ceil(len/.12));
+  for(const p of avoid){
+   const u=clamp(((p.x-a.x)*(b.x-a.x)+(p.z-a.z)*(b.z-a.z))/(len*len||1),0,1);
+   if((p.x-a.x-u*(b.x-a.x))**2+(p.z-a.z-u*(b.z-a.z))**2<.8**2)return false
+  }
+  for(let i=0;i<=count;i++)if(!land.clearGround(a.x+(b.x-a.x)*i/count,a.z+(b.z-a.z)*i/count))return false;
+  return true
+ }
+ let left=hero.mp||dailySteps+(bag(hero,13)?1:0);
+ for(let i=0;i<nodes.length;){
+  let end=i;
+  do{
+   const n=nodes[end++];
+   if(cityAt(n)||G.guards[n]||heroAt(n))break
+  }while(end<nodes.length&&end-i<left);
+  left-=end-i;
+  if(!left)left=dailySteps+(bag(hero,13)?1:0);
+  while(i<end){
+   let j=end;
+   while(j>i+1&&!visible(stops[i],stops[j]))j--;
+   const a=stops[i],b=stops[j];
+   for(let k=i+1;k<j;k++){
+    const f=(k-i)/(j-i);
+    stops[k]={x:a.x+(b.x-a.x)*f,z:a.z+(b.z-a.z)*f}
+   }
+   i=j
+  }
+ }
+ return stops
+}
 // A single breadth-first search also supplies all destinations scored by the AI.
 // Among equal day costs, favour short, straight runs and existing roads.
-function meadowRoute(p,target,shortcuts,avoidGuards){
- const sites=land.sites,stamp=p.id+'/'+p.n+'/'+Object.keys(shortcuts).join(',')+
+function meadowRoute(p,target,avoidGuards){
+ const allies=ownHeroes(p).filter(h=>h!==p).map(h=>h.n);
+ const sites=land.sites||land.pts,stamp=p.id+'/'+allies.join(',')+'/'+p.n+
   (avoidGuards?'/avoid/'+Object.keys(G.guards).join(','):'');
  if(land.search?.stamp!==stamp){
-  const count=sites.length,prev=new Int32Array(count).fill(-1),steps=new Uint16Array(count),cost=new Float32Array(count);
-  const queue=new Int32Array(count);
+  const count=sites.length,prev=new Int32Array(count).fill(-1);
   const blocked=avoidGuards&&new Uint8Array(count);
   if(blocked)for(const n in G.guards){
    blocked[n]=1;
    for(const grass of land.guardGrass?.[n]??[])blocked[grass]=1
   }
-  let i=0,end=1;queue[0]=p.n;steps[p.n]=1;
-  while(i<end){
-   const a=queue[i++],u=sites[a],before=sites[prev[a]],depth=steps[a]+1;
-   // A guard is a valid destination for an attack, never a transit point.
-   if(blocked&&blocked[a]&&a!==p.n)continue;
-   for(const n of shortcuts[a]==null?u.to:[shortcuts[a],...u.to]){
-    if(steps[n]&&steps[n]<depth)continue;
-    const v=sites[n],dx=v.x-u.x,dz=v.z-u.z;
-    let score=cost[a]+Math.sqrt(dx*dx+dz*dz)+(v.grass?.038:0);
-    if(before)score+=.095*(Math.abs(dx-u.x+before.x)+Math.abs(dz-u.z+before.z));
-    if(!steps[n]){queue[end++]=n;steps[n]=depth}
-    else if(score>=cost[n])continue;
-    prev[n]=a;cost[n]=score
+  if(blocked)riderSearch(p.n,sites,allies,blocked,prev);
+  else{
+   const steps=new Uint16Array(count),cost=new Float32Array(count),queue=new Int32Array(count);
+   let i=0,end=1;queue[0]=p.n;steps[p.n]=1;
+   while(i<end){
+    const a=queue[i++],u=sites[a],before=sites[prev[a]],depth=steps[a]+1;
+    for(const n of u.to){
+     if(steps[n]&&steps[n]<depth||allies.includes(n))continue;
+     const v=sites[n],dx=v.x-u.x,dz=v.z-u.z;
+     let score=cost[a]+Math.sqrt(dx*dx+dz*dz)+(v.grass?.038:0);
+     if(before)score+=.095*(Math.abs(dx-u.x+before.x)+Math.abs(dz-u.z+before.z));
+     if(!steps[n]){queue[end++]=n;steps[n]=depth}
+     else if(score>=cost[n])continue;
+     prev[n]=a;cost[n]=score
+    }
    }
   }
   land.search={stamp,prev,blocked}

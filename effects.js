@@ -1,5 +1,29 @@
 'use strict';
 // The offline pack replaces only these paths. No service calls during play.
+const townScore=(()=>{
+ let player,fade,enabled=true;
+ try{enabled=localStorage.getItem('jiuzhou.townMusic')!=='off'}catch{}
+ function play(inside){
+  clearInterval(fade);
+  if(inside&&enabled){
+   if(!player){player=new Audio('assets/sfx/courtyard.mp3');player.loop=true;player.volume=0}
+   player.play().catch(()=>{})
+  }
+  if(!player)return;
+  const to=inside&&enabled?.51:0,start=player.volume,at=performance.now();
+  fade=setInterval(()=>{
+   const t=Math.min(1,(performance.now()-at)/(to?1400:600));
+   player.volume=start+(to-start)*t;
+   if(t===1){clearInterval(fade);if(!to)player.pause()}
+  },40)
+ }
+ function toggle(){
+  enabled=!enabled;
+  try{localStorage.setItem('jiuzhou.townMusic',enabled?'on':'off')}catch{}
+  play(true);redrawTownHUD()
+ }
+ return {play,toggle,button:()=>btn(enabled?'♫ 音乐':'♪ 静音','townScore.toggle()','',false,'开关城内音乐')}
+})();
 const gameAudio=(()=>{
  const clips={
   incantations:'assets/sfx/incantations.mp3',

@@ -11,11 +11,6 @@ function paintRiver(c,map){
  }
  c.closePath();c.fillStyle='#367c80';c.fill()
 }
-function regionWash(c,p,r,color){
- const wash=c.createRadialGradient(p.x,p.z,0,p.x,p.z,r);
- wash.addColorStop(0,color+'ad');wash.addColorStop(.57,color+'66');wash.addColorStop(1,color+'00');
- c.fillStyle=wash;c.fillRect(p.x-r,p.z-r,r*2,r*2)
-}
 function chart(i){
  if(charts[i])return charts[i];
  const map=geography(i),r=seed(831+i),paper=document.createElement('canvas');
@@ -29,7 +24,6 @@ function chart(i){
   c.fillStyle=j%2?'#deb56131':'#0f3d393c';c.beginPath();
   c.moveTo(x-w,z+w);c.lineTo(x,z-w);c.lineTo(x+w,z+w);c.fill()
  }
- for(const n of map.cities)regionWash(c,map.pts[n],map.district,'#edc680');
  paintRiver(c,map);
  c.lineWidth=.36;c.strokeStyle='#fae7ad';
  for(let link of map.links){

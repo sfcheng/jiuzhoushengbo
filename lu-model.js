@@ -26,7 +26,35 @@ async function loadGalleryAsset(id){
  const gltf=await new GLTFLoader().parseAsync(buffer,'');
  return gltf.scene
 }
-async function loadRider(id){
+async function loadRider(id,slot=0){
+ if(slot){const model=await loadGalleryAsset('hero'+id+slot+'Mesh');model.traverse(o=>{if(o.isMesh){
+   o.castShadow=true;
+   if(o.isSkinnedMesh){
+    const dye=['13736a','993c30','395086','593d66','326488','526b40','83354d','24433e','784425','284967','62272b','29493f','486193','981c45','543783','1b6d69','315567','85382a','7d632f','304230','44407e','7b2735','205156','52302a'][id*4+slot-1];
+    o.material.onBeforeCompile=shader=>{
+     shader.uniforms.dye={value:new T.Color('#'+dye)};
+     shader.uniforms.carving={value:slot};
+     shader.uniforms.whiskers={value:id===1||id===5?1:0};
+     shader.vertexShader='varying vec3 cloth;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ncloth=position;');
+     shader.fragmentShader='uniform vec3 dye;uniform float carving;uniform float whiskers;varying vec3 cloth;\n'+shader.fragmentShader
+      .replace('#include <map_fragment>',`#include <map_fragment>
+       float h=cloth.y, x=abs(cloth.x);
+       float skin=smoothstep(1.47,1.55,h);
+       float beard=whiskers*(1.-smoothstep(.065,.11,x))*smoothstep(1.283,1.485,h)*smoothstep(.058,.103,cloth.z);
+       float fabric=(1.-beard)*(1.-skin)*(1.-smoothstep(.24,.32,x)*(1.-smoothstep(.93,1.09,h)));
+       vec3 src=diffuseColor.rgb;
+       float lum=dot(src,vec3(.27,.64,.09));
+       float trim=smoothstep(.16,.56,lum)*smoothstep(.05,.25,src.r-src.b);
+       diffuseColor.rgb=mix(src,lum*(.21+5.7*dye),fabric*(.83-.69*trim));
+       float age=max(beard*(1.-smoothstep(1.54,1.60,h)),skin*smoothstep(1.69,1.745,h));
+       if(carving==1.)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(lum*.64+.12),age*.91);
+       if(carving==2.)diffuseColor.rgb*=1.-.26*skin;
+       if(carving==4.)diffuseColor.rgb*=1.-.73*age;
+      `)
+      .replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nmetalnessFactor*=1.-skin;')
+      .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nnormal=normalize(mix(normal,nonPerturbedNormal,skin*.73));')
+   }}
+  }});return model}
  const root=await loadGalleryAsset(ridingRoster[id].hero+'Mesh');
  root.traverse(o=>{if(o.isMesh){
   o.castShadow=true;

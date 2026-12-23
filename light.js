@@ -8,7 +8,7 @@ function lightingPass(){
   samples:Math.min(4,renderer.capabilities.maxSamples),minFilter:T.LinearFilter,magFilter:T.LinearFilter
  });
  let uniforms={colorTex:{value:target.texture},zTex:{value:target.depthTexture},unit:{value:new T.Vector2()},lens:{value:new T.Vector2()},planes:{value:new T.Vector2()}};
- uniforms.mapEdge={value:0};uniforms.eyeWorld={value:new T.Matrix4()};
+ uniforms.worldMap={value:false};
  // Extract highlights before display conversion. Two quarter-resolution
  // passes scatter light from bright spell cores, leaving fine edges intact.
  const blur=[0,1].map(()=>new T.WebGLRenderTarget(1,1,{depthBuffer:false,type:T.HalfFloatType}));
@@ -44,15 +44,9 @@ function lightingPass(){
   fragmentShader:`
    varying vec2 st;
    uniform vec2 unit,lens,planes;
-   uniform float mapEdge,spill;
+   uniform float spill;
+   uniform bool worldMap;
    uniform sampler2D radiance;
-   uniform mat4 eyeWorld;
-   float vapor(vec2 p){
-    vec2 q=floor(p),f=fract(p);
-    f=f*f*(3.-2.*f);
-    vec4 h=fract(sin(dot(q,vec2(13.,53.))+vec4(0.,13.,53.,66.))*13752.38);
-    return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y);
-   }
    uniform sampler2D colorTex,zTex;
    vec3 eyePoint(vec2 uv){
     float raw=texture2D(zTex,uv).r;
@@ -89,25 +83,14 @@ function lightingPass(){
     vec3 warmLight=vec3(1.088,1.015,.933);
     vec3 coolShade=vec3(.88,.995,1.14);
     vec3 grade=mix(coolShade,warmLight,smoothstep(.005,.39,dot(base,vec3(.24,.66,.10))));
-    base=mix(base*grade,base,smoothstep(14.,35.,-p.z));
+    if(!worldMap)base=mix(base*grade,base,smoothstep(14.,35.,-p.z));
     base=pow(max(base,vec3(.0)),vec3(1.055))*1.145;
-    if(mapEdge>0.){
-     vec3 ray=mat3(eyeWorld)*p;
-     vec2 ground=eyeWorld[3].xz+ray.xz*eyeWorld[3].y/max(.001,-ray.y);
-     float d=length(ground);
-     if(d>mapEdge-24. && ray.y<0.){
-      float mist=.59*vapor(ground*.092)+.28*vapor(ground*.23)+.13*vapor(ground*.71);
-      float fade=smoothstep(mapEdge-14.,mapEdge+8.,d+18.*(mist-.5));
-      vec3 cloud=mix(vec3(.16,.28,.315),vec3(.82,.83,.74),mist);
-      base=mix(base,cloud,fade*smoothstep(.26,.54,-normalize(ray).y));
-     }
-    }
     if(spill>0.){
      base+=texture2D(radiance,st).rgb*spill;
      vec3 excess=max(base-.68,vec3(0.));
      base=min(base,vec3(.68))+.32*excess/(excess+.32);
     }
-    base*=1.-.23*dot(st-.5,st-.5);
+    if(!worldMap)base*=1.-.23*dot(st-.5,st-.5);
     gl_FragColor=vec4(base,1.);
     #include <colorspace_fragment>
   }`
@@ -119,8 +102,7 @@ function lightingPass(){
   if(size.x!==target.width||size.y!==target.height)target.setSize(size.x,size.y);
   uniforms.unit.value.set(1/size.x,1/size.y);uniforms.planes.value.set(cam.near,cam.far);
   uniforms.lens.value.set(1/cam.projectionMatrix.elements[0],1/cam.projectionMatrix.elements[5]);
-  uniforms.eyeWorld.value.copy(cam.matrixWorld);
-  uniforms.mapEdge.value=stage===worldView&&land?land.R+34:0;
+  uniforms.worldMap.value=stage===worldView;
   renderer.setRenderTarget(target);renderer.render(stage,cam);
   uniforms.spill.value=spellShow ? .62 : stage.userData.casts?.length ? .4 : 0;
   if(uniforms.spill.value){

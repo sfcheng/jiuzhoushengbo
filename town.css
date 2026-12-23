@@ -48,3 +48,94 @@
 @media(max-width:930px),(max-height:650px){.citySummary,.cityTop .good small{display:none}.cityTop{height:54px}.townTools{top:67px;left:12px}#hud .cityBase{bottom:12px;padding:0 13px}.cityTasks button{width:46px;height:46px}#townSheet{top:68px;bottom:74px;padding:11px 13px}.cityExit{font-size:14px;padding:7px}.cityTop .good{gap:3px}.cityTitle .flag{display:none}}
 @media(max-width:750px){#townSheet{width:auto;left:11px;right:11px;top:auto;bottom:74px;height:min(53vh,400px)}.cityTourNav{position:absolute;top:54px;background:#16312eef;width:100%;left:0;justify-content:center}.cityTourNav button{padding:7px;font-size:15px}.cityTop:has(.cityTourNav)+.townTools{top:96px}.cityTitle{font-size:17px}.cityTop .good svg{width:15px}.cityTop .good{font-size:12px}.cityTop .wallet{gap:4px}.placePin{font-size:13px;padding:4px 6px}.placePin em{display:none}}
 @media(max-width:560px){.cityTop .wallet{position:absolute;left:0;right:0;top:54px;background:#122625eb;gap:15px}.townTools{top:90px}}
+
+.guestPortrait{padding:0;display:grid;place-items:center}
+.guestPrice{display:flex;align-items:center;justify-content:center;gap:4px;min-width:80px;border:1px solid #c69759;color:#ffe2ab;background:#853c25;font:17px var(--kai);padding:8px}
+.guestPrice svg{width:21px;height:21px}
+.guestPrice:disabled{background:#16322e}
+.hallGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.hallCard{background:linear-gradient(120deg,#2e4947,#122626);color:#efd293;border:1px solid #ba9d6369}
+.hallCard{display:flex;align-items:center;text-align:left;position:relative;min-width:0;gap:8px;padding:9px 5px;border-radius:4px}
+#townSheet .hallCard .model,.rampart{width:clamp(40px,3.8vw,56px);height:clamp(40px,3.8vw,56px);border-radius:50%;object-fit:cover;box-shadow:0 0 0 1px #bf995790}
+.hallCard b{display:block;font:16px var(--kai);white-space:nowrap;color:#fff2d1}
+#townSheet .hallCard small{font:13px var(--kai);margin-top:6px;color:#dac393}
+.hallCard .hallMark{position:absolute;right:7px;bottom:7px;display:flex;align-items:center;gap:4px}
+.hallMark em{font:14px Georgia;color:#ffde9f}
+.hallCard svg{display:block;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round}
+.rampart svg{width:71%;height:71%}
+.rampart{display:grid;place-items:center}
+.unbuilt .model{filter:saturate(.23) brightness(.74)}
+.hallCard[aria-pressed=true],.hallCard:hover{border-color:#efc77a;background:linear-gradient(130deg,#733a26,#4f2820);box-shadow:inset 0 0 0 2px #edc07430}
+.placePin{z-index:2}
+.hallOrder{padding:13px 0 3px;margin-top:12px;border-top:1px solid #af92597a}
+.hallOrder b{color:#fee1a9;font:17px var(--kai)}
+.hallOrder>div{display:flex;gap:9px;align-items:center;margin-top:10px}
+.hallOrder button{flex:1;font-size:16px;padding:8px}
+#townSheet:has(.hallGrid){width:clamp(388px,31vw,460px);bottom:auto;max-height:calc(100vh - 168px)}
+#townSheet:has(.hallGrid) .sheetHead{margin-bottom:12px}
+@media(max-width:750px){#townSheet:has(.hallGrid){width:auto;bottom:75px;top:auto;height:auto;max-height:calc(100vh - 185px)}}
+@media(max-height:675px){.hallCard{padding:5px}.hallOrder{margin-top:6px;padding-top:6px}}
+
+/* Persistent town armies */
+.inside{--dock:clamp(108px,15vh,136px)}
+#townDock{position:absolute;inset:auto 0 0;display:flex;align-items:center;justify-content:center;gap:clamp(8px,1.6vw,32px);padding:8px 1.5vw;height:var(--dock);pointer-events:auto;background:linear-gradient(#183534fa,#081b1dfc);border-top:2px solid #be995a;box-shadow:0 -6px 24px #0005,inset 0 3px #081a1b,inset 0 4px #bd986c55;color:#ffe6ad}
+.armyDock{flex:1;max-width:1180px;display:grid;grid-template-columns:1fr auto 1fr;gap:clamp(7px,1vw,20px);align-items:center}
+.armyDock section{display:grid;grid-template-columns:clamp(64px,6.3vw,90px) minmax(0,1fr);align-items:center;gap:10px}
+.armyDock header{display:flex;align-items:center;gap:10px;font:18px var(--kai);margin-bottom:5px}
+.armyDock header:after{content:'';flex:1;height:1px;background:linear-gradient(90deg,#be995acc,transparent)}
+.armyDock header small,.armyDock header span{font:13px var(--kai);color:#d8c398}
+.armyDock header span{color:#9bcfc2}
+.dockSlots{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+.dockCrest,.dockEmpty,.dockUnit{position:relative;border:1px solid #b39154;border-radius:5px;overflow:hidden;box-shadow:inset 0 0 0 2px #1e2722,0 2px 6px #0006}
+.dockUnit,.dockEmpty{height:calc(var(--dock) - 48px);background:radial-gradient(#253f3d,#0a1918);padding:0}
+.dockEmpty{border-color:#96836166;box-shadow:inset 0 2px 8px #0008}
+.dockEmpty:after{content:'';width:13px;height:13px;border:1px solid #d7b77b33;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) rotate(45deg);box-shadow:0 0 0 4px #dbb57808}
+#townDock .dockUnit img.model{width:100%;height:100%;border:0;border-radius:0;object-fit:cover;object-position:center 28%;margin:0;display:block}
+.dockUnit strong{position:absolute;bottom:0;right:0;min-width:24px;padding:1px 5px;background:#07191cee;color:#ffe5a7;font:bold 16px Georgia;border-radius:6px 0 0;border:1px solid #d7b77777}
+.dockCrest{display:grid;place-items:center;background:linear-gradient(#384638,#102624);height:calc(var(--dock) - 22px)}
+.dockCrest svg{width:63%;fill:none;stroke:#f4d9a1;stroke-width:1.4;margin-bottom:18px}
+.dockCrest span{position:absolute;bottom:0;background:#101c19eb;width:100%;text-align:center;padding:3px 0;font:15px var(--kai)}
+#townDock .dockCrest :is(img,.face){width:100%;height:100%;border:0;border-radius:0;object-fit:cover;--w:86px}
+.dockModes{display:grid;gap:6px}
+.dockModes button{padding:6px 10px;font:15px var(--kai);color:#ebd0a0;background:#112828;border:1px solid #93794b;white-space:nowrap}
+.dockModes button[aria-pressed=true]{background:#873e23;border-color:#f1be74}
+.dockUnit:hover:enabled,.dockModes button:hover{border-color:#ffd68c;filter:brightness(1.23)}
+#townDock .dockUnit:disabled{opacity:1;filter:none}
+#townDock .cityTasks{margin:0}
+#townDock .cityTasks button{width:clamp(40px,4vw,58px);height:clamp(40px,4vw,58px)}
+#hud #townSheet{bottom:calc(var(--dock) + 10px);max-height:calc(100vh - var(--dock) - 100px)}
+#hud #townSheet:has(.hallGrid){bottom:auto}
+@media(max-width:975px){
+ #townDock .cityTasks{display:grid;gap:3px}
+ #townDock .cityTasks button{height:29px;width:40px}
+ #townDock .cityTasks svg{height:86%}
+ .armyDock section{gap:5px;grid-template-columns:54px minmax(0,1fr)}
+ .dockCrest span{font-size:13px}
+ .dockModes button{padding:6px}
+}
+@media(max-width:750px){
+ #hud #townSheet:has(.hallGrid){top:auto;bottom:calc(var(--dock) + 6px)}
+ .armyDock header span,.dockCrest{display:none}
+ .armyDock section{grid-template-columns:1fr}
+ .dockSlots{gap:2px}
+ .dockModes button{font-size:12px;padding:6px 2px}
+ .armyDock header{font-size:15px;gap:4px}
+ .dockUnit strong{font-size:12px;min-width:16px;padding:1px}
+}
+
+#townDock .cityTasks{display:grid;grid-template-columns:repeat(2,1fr);gap:5px}
+#townDock .cityTasks button{height:clamp(34px,5.4vh,51px);width:clamp(36px,4.1vw,54px)}
+#townDock .cityTasks svg{height:80%}
+.tradePanel{display:grid;gap:15px;padding:12px 0 4px;color:#f5dcaa}
+.goodsRack{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin-top:6px}
+.goodsRack button,.balance button{padding:6px 1px;border:1px solid #b298606b;background:#172f2e;color:#edd7ac;border-radius:5px}
+.goodsRack button[aria-pressed=true]{background:#7e3927;border-color:#deae5e}
+.goodsRack button:hover,.balance button:hover{border-color:#ffde97}
+.goodsRack small,.balance small{display:block;margin-top:4px;font:13px var(--kai)}
+.tradePanel svg{display:block;width:26px;height:26px;margin:auto}.balance svg{width:34px;height:34px}
+.balance{display:grid;align-items:center;grid-template-columns:1fr 35px 1fr;background:#05191891;border-block:1px solid #c6a36577;text-align:center;padding:11px 0}
+.balance b{display:block;font:17px var(--kai);margin-top:4px}
+.balance small{color:#bdd7c6}
+.balance button{font-size:22px}
+@media(max-height:740px){.tradePanel{gap:7px;padding:2px 0}.goodsRack button{padding:3px 0}.balance{padding:4px 0}.balance svg{display:none}.goodsRack small{margin:0}}
+@media(max-width:760px){#townDock .cityTasks button{width:30px;height:31px}}

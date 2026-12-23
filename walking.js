@@ -180,7 +180,8 @@ function walkCycle(m,points,onMap=false,hit=null){
  return {pose,distances,steps,length}
 }
 function startMarch(p,nodes,done){
- const m=heroModels[p.id],points=[m.position.clone(),...nodes.map(n=>anchor({n}))];
+ const m=heroModels[modelIndex(p)],points=p===me()&&nodes[0]!==p.n?
+  ridingLine(p,nodes).map(v=>vec(v.x,walkHeight(v.x,v.z),v.z)):[m.position.clone(),...nodes.map(n=>anchor({n}))];
  const cycle=walkCycle(m,points,true);
  const duration=cycle.duration;
  const a={m,cycle,nodes,done,elapsed:0,duration,index:0,casters:[]};

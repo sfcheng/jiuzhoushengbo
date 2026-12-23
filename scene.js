@@ -57,7 +57,7 @@ function sceneBase(battle=false){
  sun.shadow.bias=-.00026;sun.shadow.normalBias=.024;sun.shadow.radius=3;
  sc.add(new T.HemisphereLight(battle?'#ffeede':'#dceaff',battle?'#b5c4bc':'#b39b82',battle?1.35:1.305),sun);
  if(!battle){sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true;sc.userData.sun=sun;sc.add(mountainSky())}
- sc.fog=new T.Fog(battle?'#cbe3d9':'#abc1c3',battle?79:81,battle?101:105);
+ if(battle)sc.fog=new T.Fog('#cbe3d9',79,101);
  return sc
 }
 function clean(group){
@@ -180,6 +180,33 @@ function roadsidePlots(){
   return null
  })
 }
+// Reserve an off-road footprint before scattering rocks and trees. The
+// adjacent road node remains the entrance for riders and old saved games.
+function workPlots(){
+ const occupied=land.verges.filter(Boolean).slice(),plots={};
+ const towns=land.cities.map(n=>land.pts[n]);
+ const guards=Object.keys(land.guards).map(n=>guardSpot(mapSites[n]));
+ for(const n in G.works){
+  const entry=mapSites[n],near=mapSites.filter(p=>dist(p,entry)<6);
+  let best=-Infinity;
+  for(const d of [1.74,2.14,2.62,3.14]){
+   for(let j=0;j<24;j++){
+    const a=j*Math.PI/12,x=entry.x+d*sin(a),z=entry.z+d*cos(a);
+    if(bank(x,z)<1.1||towns.some(c=>Math.abs(x-c.x)<4&&Math.abs(z-c.z)<3.7))continue;
+    let room=2;
+    for(const p of near)room=Math.min(room,Math.hypot(x-p.x,z-p.z));
+    for(const p of occupied)room=Math.min(room,Math.hypot(x-p.x,z-p.z)-p.r);
+    for(const p of guards)room=Math.min(room,Math.hypot(x-p.x,z-p.z)-.25);
+    const score=room-.46*d-.05*cos(a);
+    if(score<=best)continue;
+    best=score;plots[n]={x,z,r:Math.min(1.02,room*.78),angle:a+Math.PI}
+   }
+   if(plots[n]?.r>=1)break
+  }
+  occupied.push(plots[n])
+ }
+ return plots
+}
 function buildWorld(){
  land.obstacles=[];
  movingShade.value.x=1000;
@@ -191,7 +218,8 @@ function buildWorld(){
  const terrain=meadows(),{shade}=terrain,{plant,flush}=nursery(),rockwork=new Batch();
  field=terrain.field;
  land.verges=roadsidePlots();
- land.obstacles.push(...land.verges.filter(Boolean));
+ land.plots=workPlots();
+ land.obstacles.push(...land.verges.filter(Boolean),...Object.values(land.plots));
  const centers=land.cities.map(n=>land.pts[n]);
  const cells=new Map();
  for(const p of [...mapSites,...land.obstacles]){
@@ -223,26 +251,35 @@ function buildWorld(){
  pathGroup=new T.Group();stage.add(pathGroup);
  initObjects();connectMeadows();syncWorld();homeCamera(true);redraw=true
 }
-function initObjects(){
- heroModels=[];flagModels=[];lootModels={};pins=[];signs=[];
- for(let p of G.ps){
-  let h=mountedHero(p.id);h.scale.setScalar(.49);h.rotation.y=PI-.71;heroModels.push(h);stage.add(h);
+function addHeroModel(p){
+  let h=mountedHero(p.id);h.scale.setScalar(.49);h.rotation.y=PI-.71;heroModels[modelIndex(p)]=h;worldView.add(h);
   {
    const markerBatch=new Batch();pennant(markerBatch,p.id);
    const marker=markerBatch.mesh();h.add(marker);
-   attachRiderPair(p.id,h,()=>heroModels.includes(h)).then(ready=>{
+   attachRiderPair(p.id,h,()=>heroModels.includes(h),p.slot).then(ready=>{
     if(!ready)return;
     h.remove(marker);clean(marker);
     if(motion[0]?.m===h)cacheMarchShadows(motion[0]);
     worldView.userData.sun.shadow.needsUpdate=true;redraw=true
    })
   }
+  return h
+}
+function initObjects(){
+ heroModels=[];flagModels=[];lootModels={};pins=[];signs=[];
+ for(let p of G.cities){
   let b=new Batch();pennant(b,p.id);flagModels.push(b.mesh(surface('patina',{fabric:'pennant'})));stage.add(flagModels.at(-1))
  }
  for(let n in G.drops){
   let pt=mapSites[n],m=hoard(G.drops[n]);m.userData.node=+n;
   let [a,b]=pt.to.map(i=>mapSites[i]);let theta=b?Math.atan2(b.x-a.x,b.z-a.z):0;
   let offset=pt.to.length>2?.51:.417,x=pt.x+offset*cos(theta),z=pt.z-offset*sin(theta);
+  if(G.drops[n]===0||G.drops[n]===9){
+   // Pick the clearer shoulder of the path without changing the pickup node.
+   const room=(u,v)=>land.obstacles.reduce((d,o)=>Math.min(d,Math.hypot(u-o.x,v-o.z)-o.r),3);
+   const X=2*pt.x-x,Z=2*pt.z-z;
+   if(bank(X,Z)>.18&&room(X,Z)>room(x,z)){x=X;z=Z}
+  }
   if(bank(x,z)<-.05&&bank(pt.x,pt.z)>.45){x=2*pt.x-x;z=2*pt.z-z}
   lootModels[n]=put(m,x,walkHeight(x,z),z);
   if(land.highTemple&&dist({x,z},land.highTemple)<10&&bank(x,z)>1.4){
@@ -277,17 +314,31 @@ function walkHeight(x,z){
 }
 function anchor(p){
  let k=mapSites[p.n];if(!k)return vec(0,0,0);
- let x=k.x,z=k.z+(G.shrines[p.n]?1:0);
+ let x=k.x,z=k.z;
  return vec(x,walkHeight(x,z),z)
 }
 function syncWorld(){
  worldView.userData.sun.shadow.needsUpdate=true;
- for(let i=0;i<6;i++){
-  let p=G.ps[i],m=heroModels[i];m.userData.node=p.n;m.visible=p.n>=0&&!p.out;m.position.copy(anchor(p));
+ for(const m of heroModels)if(m)m.visible=false;
+ for(const p of fieldHeroes()){
+  const m=heroModels[modelIndex(p)]||addHeroModel(p);m.userData.node=p.n;m.visible=true;m.position.copy(anchor(p))
+ }
+ for(let i=0;i<G.cities.length;i++){
   let c=G.cities[i],pt=land.pts[c.n],flag=flagModels[i];if(flag.userData.id!==c.id){
     let b=new Batch();pennant(b,c.id);let old=flag.geometry;flag.geometry=b.mesh().geometry;old.dispose();flag.userData.id=c.id
   }
   flag.position.set(pt.x+1.79,height(pt.x,pt.z)+1.541,pt.z+.78)
+ }
+ for(const [n,m] of Object.entries(worldView.userData.workModels)){
+  const owner=G.works[n].owner;
+  if(m.userData.owner===owner)continue;
+  if(m.children.length){clean(m.children[0]);m.remove(m.children[0])}
+  m.userData.owner=owner;
+  if(owner>=0){
+   const b=new Batch();pennant(b,owner);
+   const flag=b.mesh(surface('patina',{fabric:'pennant'}));
+   flag.position.set(-.73,.33,.14);flag.scale.setScalar(1.17);m.add(flag)
+  }
  }
  for(let k in lootModels)lootModels[k].visible=k.startsWith('g')?!!G.guards[k.slice(1)]:G.drops[k]!=null;
  redraw=true
@@ -295,7 +346,7 @@ function syncWorld(){
 let entrance;
 function openVista(){
  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
- const player=heroModels[G.you].position;
+ const player=heroModels[modelIndex(me())].position;
  entrance={x:focus.x,z:focus.z,span,pitch,yaw,player,start:null};
 }
 function glide(ms){
@@ -320,14 +371,14 @@ function homeCamera(first=false){
 function inspectHero(){
  entrance=null;
  if(portraitView||me().n<0){homeCamera(true);return}
- let m=heroModels[G.you];
+ let m=heroModels[modelIndex(me())];
  focus={x:m.position.x,z:m.position.z};portraitView=true;
  yaw=m.rotation.y-PI;pitch=.018;span=Math.min(2.12,innerWidth/innerHeight)*2.46;redraw=true
 }
 function heroPortrait(){
  if(!mapMode||me().n<0||busy)return;
  entrance=null;portraitView=true;
- const m=heroModels[G.you];
+ const m=heroModels[modelIndex(me())];
  yaw=m.rotation.y-.62;pitch=.042;
  span=Math.min(2.12,innerWidth/innerHeight)*.46;
  redraw=true
@@ -335,8 +386,9 @@ function heroPortrait(){
 function showPath(arr=[],target=null,pickup=false){
  clean(pathGroup);pathGroup.clear();let b=new Batch(),u=mapSites[me().n];
  if(!u)return;
+ const line=ridingLine(me(),arr);u=line[0];
  arr.forEach((n,i)=>{
-  let a=mapSites[n],l=dist(u,a),c=i<me().mp?'#fff27c':'#fafafa';
+  let a=line[i+1],l=dist(u,a),c=i<me().mp?'#fff27c':'#fafafa';
   for(let j=.25;j<l;j+=.36){let x=u.x+(a.x-u.x)*j/l,z=u.z+(a.z-u.z)*j/l;b.rock(x,bank(x,z)<.6?.77:height(x,z)+.124,z,.081,.065,.087,c)}
   u=a
  });
@@ -376,7 +428,7 @@ function updateCamera(){
  let ar=innerWidth/innerHeight;
  cam=mapMode?travelCamera:battleCamera;
  if(mapMode){
-  let player=heroModels[G.you];
+  let player=heroModels[modelIndex(me())];
   const close=portraitView?clamp((1.94-span/Math.min(ar,2.12))/1.49,0,1):0;
   if(portraitView&&player?.visible){
    focus.x=player.position.x+.623*cos(yaw)*(1-close)-.033*sin(player.rotation.y)*close;
@@ -387,12 +439,11 @@ function updateCamera(){
   lookY=(portraitView?player.position.y:Math.max(.15,ground(focus.x,focus.z)))+(portraitView?.786+.325*close:Math.min(1.22,.709+span*.026));
   let x=focus.x+sin(yaw)*cos(pitch)*r,z=focus.z+cos(yaw)*cos(pitch)*r;
   cam.near=.055;
-  cam.far=Math.max(240,r+128);
+  cam.far=Math.max(240,r+2*land.R+48);
   cam.position.set(x,Math.max(lookY+r*sin(pitch),ground(x,z)+.27),z);cam.lookAt(focus.x,lookY,focus.z);
   const fill=worldView.userData.portraitFill;
   fill.intensity=.62*close;
   if(close)fill.position.set(focus.x+.63*sin(yaw-.67),lookY+.39,focus.z+.63*cos(yaw-.67));
-  stage.fog.near=Math.max(1.2,r*clamp(.4+.46*pitch,.56,.965));stage.fog.far=r+Math.max(67,span*1.13)
  }else battleLens(ar);
  cam.updateProjectionMatrix();cam.updateMatrixWorld()
 }
@@ -412,7 +463,11 @@ function draw(ms){
    if(heldKeys.has('ArrowDown')||heldKeys.has('ArrowUp')){tiltCamera(axis('ArrowUp','ArrowDown')*dt);redraw=true}
    let dx=axis('KeyD','KeyA'),dz=axis('KeyS','KeyW');if(dx||dz)moveCamera(dx*step,dz*step)
   }
-  if(motion.length)advanceMarch(ms);
+  if(motion.length){
+   advanceMarch(ms);
+   // Arrival can switch the scene and camera before this frame finishes.
+   if(townView){townFrame(ms,dt);return}
+  }
  }else{
   if(moving&&!modal){
    const axis=(a,b)=>+heldKeys.has(a)-heldKeys.has(b),v=dt*5.6;

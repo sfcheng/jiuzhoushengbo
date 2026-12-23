@@ -10,18 +10,23 @@ function fieldRocks(e){
 }
 const distance=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.z-b.z),adj=(a,b)=>distance(a,b)===1,count=a=>Math.ceil(Math.max(0,a.life)/hp[a.k]),is=(a,f,k)=>a.f===f&&a.k===k,hasSkill=(a,i)=>a.skills.includes(i),
  squad=(B,side)=>B.us.filter(a=>a.life>0&&a.s===side),others=(B,a)=>squad(B,1-a.s),allies=(B,a)=>squad(B,a.s),
- nameOf=a=>units(a.f,a.k)[0],
+ nameOf=a=>a.wall?'城防弓手':units(a.f,a.k)[0],
  atCell=(B,t)=>B.us.find(a=>a.life>0&&a.x===t.x&&a.z===t.z),
  cellID=(x,z)=>x+z*cols,cell=n=>({x:n%cols,z:Math.floor(n/cols)}),near=t=>[[0,1],[1,0],[0,-1],[-1,0]].map(([x,z])=>({x:x+t.x,z:z+t.z})).filter(inField);
 function combat(e){
  let B={us:[],e,rocks:fieldRocks(e),round:0,done:false,cast:[false,false],seen:[{},{}],line:[],ids:[e.p,e.q],player:e.p===G.you?0:1};
- [G.ps[e.p].army,e.army].forEach((army,s)=>{
-  const commander=G.ps[B.ids[s]];
-  const bonus=commander?levelDamage(commander.xp):0;
+ [commander(e,0).army,e.army].forEach((army,s)=>{
+  const leader=commander(e,s);
+  const bonus=leader?levelDamage(leader.xp):0;
   const f=s?e.f:e.p,size=army.filter(Boolean).length;let j=0;
   const gap=Math.min(3,(rows-1)/Math.max(1,size-1));
-  army.forEach((n,k)=>{if(n)B.us.push({id:B.us.length,f,s,k,life:hp[k]*n,max:n*hp[k],x:s?cols-1:0,z:Math.floor((rows-1)/2+(j++-(size-1)/2)*gap),speed:fly(f,k)?6:ranged(f,k)?3:4+(k%2),hits:0,bonus,skills:commander?.skills||[],gear:commander?.items||[]})})
- });nextActor(B);return B
+  army.forEach((n,k)=>{if(n)B.us.push({id:B.us.length,f,s,k,life:hp[k]*n,max:n*hp[k],x:s?cols-1:0,z:Math.floor((rows-1)/2+(j++-(size-1)/2)*gap),speed:fly(f,k)?6:ranged(f,k)?3:4+(k%2),hits:0,bonus,skills:leader?.skills||[],gear:leader?.items||[]})})
+ });
+ if(e.archers){
+  const life=e.archers*hp[3];
+  B.us.push({id:B.us.length,f:2,s:1,k:3,wall:true,life,max:life,x:cols-2,z:4,speed:3,hits:0,bonus:0,skills:[],gear:[]})
+ }
+ nextActor(B);return B
 }
 function nextActor(B){
  if(!squad(B,0).length||!squad(B,1).length){B.done=true;return}
@@ -48,8 +53,9 @@ function waitTurn(B){
  return true
 }
 function resultOf(B){
- let a=zero(),b=zero();for(let u of B.us)(u.s?b:a)[u.k]=count(u);
- return {a,b,win:total(b)===0}
+ let a=zero(),b=zero();for(let u of B.us)if(!u.wall)(u.s?b:a)[u.k]=count(u);
+ const archers=B.us.find(u=>u.wall);
+ return {a,b,archers:archers?count(archers):0,win:!squad(B,1).length}
 }
 function speed(B,a){
  let free=allies(B,a).some(o=>is(o,4,5)&&adj(a,o));

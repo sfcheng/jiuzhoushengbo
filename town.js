@@ -16,6 +16,7 @@ function townTour(id=2){
 function openTown(c,tab,tour){
  viewport.style.cursor='';
  const old=townView;
+ if(!old)townScore.play(true);
  if(old){clean(old.scene);old.reflect?.dispose()}
  shut();heldKeys.clear();entrance=null;drag=null;screenEl.hidden=true;
  document.body.classList.remove('panorama');document.body.classList.add('inside');
@@ -48,8 +49,8 @@ function openTown(c,tab,tour){
 function putDistrict(i,animate=false){
  const t=townView,old=t.lots[i];
  if(old){stage.remove(old);clean(old)}
- const done=i>=5||me().built[i];
- const lot=t.plan.river?lotBuilding(i,done,t.theme):realmBuilding(t,i,done);
+ const slot=buildingIndex(i),done=slot<0||me().built[slot];
+ const lot=i===8?armoryModel(t,done):i===7?tavernModel(t):t.plan.river?lotBuilding(i,done,t.theme):realmBuilding(t,i,done);
  stage.add(lot);t.lots[i]=lot;
  if(animate){
   t.sun.shadow.needsUpdate=true;
@@ -115,19 +116,20 @@ function townFocus(i){
   t.to={x,z,y:y+h*.5,yaw:angle+.18,pitch:tall?.32:.415,range:Math.max(8.8,r*3.6,h*2.31)};
   return
  }
- t.to={x,z,y:y+[1.1,1,.939,2.21,2.33,.832,.915][i],yaw:angle+.268,pitch:i===1?.432:.342,range:i===3?15.1:i===4?12.56:10.8}
+ t.to={x,z,y:y+[1.1,1,.939,2.21,2.33,.832,.915,1.27,1.12][i],yaw:angle+.268,pitch:i===1?.432:.342,range:i===3?15.1:i===4?12.56:10.8}
 }
 function townLens(){
  const t=townView,a=t.a,aspect=innerWidth/innerHeight;
  const panel=document.body.classList.contains("panorama")?null:get("townSheet");
  let offset=panel&&innerWidth>750?panel.offsetWidth+20:0;
- const d=a.range*Math.max(1,1.524/Math.max(1.06,aspect-offset/innerHeight));
+ const dock=document.body.classList.contains('panorama')?0:get('townDock')?.offsetHeight||0;
+ const d=a.range*Math.max(1+dock/innerHeight*.78,1.524/Math.max(1.06,aspect-offset/innerHeight));
  const l=d*cos(a.pitch);
  // On narrow viewports the lens pulls back through the scenic mountains.
  // Keep the whole courtyard visible and clip the scenery on the camera side.
  cam.near=Math.max(.061,d-17);
  cam.aspect=aspect;cam.clearViewOffset();
- if(offset)cam.setViewOffset(innerWidth,innerHeight,offset*.5,0,innerWidth,innerHeight);
+ if(offset||dock)cam.setViewOffset(innerWidth,innerHeight,offset*.5,dock*.36,innerWidth,innerHeight);
  cam.position.set(a.x+sin(a.yaw)*l,a.y+sin(a.pitch)*d,a.z+cos(a.yaw)*l);
  cam.lookAt(a.x,a.y,a.z);
  t.scene.fog.near=d*.864;t.scene.fog.far=d+37;
@@ -216,14 +218,17 @@ function reflectTown(t){
  t.stream.visible=true
 }
 function townTab(tab,lot=-1){
+ if(tab===2)tab=-1;
+ if(tab===4){lot=0;if(!me().built[0])tab=0}
+ townView.quantity=1;
  const t=townView;t.tab=tab;t.selected=lot;t.reflected=null;
- if(lot>=0)townFocus(lot);else townHome();
+ if(lot>=0&&lot<townView.plan.sites.length)townFocus(lot);else townHome();
  cityHUD()
 }
 function selectLot(i){
  const t=townView;
  if(t.tour){townTab(-1,i);return}
- townTab(i<5?0:i-4,i)
+ townTab(i===0?4:i===7?3:available(me(),trainingSites.indexOf(i))?1:0,i)
 }
 function lotUnder(x,y){
  let o=pointerRay(x,y).intersectObjects(townView.lots,true)[0]?.object;
@@ -241,29 +246,214 @@ function townShift(dir){
  const all=towns(me());
  openTown(all[(all.indexOf(t.c)+dir+all.length)%all.length],t.tab,false)
 }
+function armoryModel(t,done){
+ const [x,z,y,a]=t.plan.sites[8],group=new T.Group(),b=new Batch();
+ group.position.set(x,y,z);group.rotation.y=a;group.userData.lot=8;
+ marble(b,0,0,0,1.44,1.18,t.theme.stone);
+ pavilion(b,0,0,-.29,1.32,.83,1.06,t.theme.tile);
+ if(done)greatHall(b,0,1.29,-.29,.94,.65,.75,t.theme.roof);
+ for(const s of [-1,1]){
+  b.box(s*.88,.32,.8,.78,.12,.2,timber);
+  b.box(s*.88,.8,.8,.78,.08,.09,bronze);
+  for(let j=-1;j<=1;j++){
+   const u=s*.88+j*.25,h=1.46-.16*Math.abs(j);
+   b.cyl(u,h*.5,.83,.035,.042,h,timber,8);
+   b.cyl(u,h,.83,.057,.057,.19,'#b53723',8);
+   b.cyl(u,h+.2,.83,.001,.085,.32,'#bccac7',5)
+  }
+  if(done)lantern(b,s*1.22,1.12,.57,1.22)
+ }
+ cityMesh(b,group);return group
+}
+function tavernModel(t){
+ const [x,z,y,a]=t.plan.sites[7],group=new T.Group(),b=new Batch();
+ group.position.set(x,y,z);group.rotation.y=a;group.userData.lot=7;
+ marble(b,0,-.015,0,1.6,1.27,t.theme.stone);
+ pavilion(b,0,0,-.24,1.48,.94,1.07,t.theme.tile);
+ greatHall(b,0,1.32,-.24,1.02,.69,.78,t.theme.roof);
+ for(let side of [-1,1]){
+  lantern(b,side*1.05,.89,.77,1.35);
+  for(let j=0;j<3;j++){
+   const X=side*(1.19-j*.26),Z=.88+(j%2)*.14;
+   b.rock(X,.16,Z,.14,.18,.14,'#673424',2);
+   b.cyl(X,.32,Z,.095,.08,.07,'#c85430',12)
+  }
+ }
+ b.cyl(1.34,1,.96,.04,.05,2,timber,8);
+ b.box(1.09,1.91,.96,.64,.055,.06,bronze);
+ b.box(1.03,1.57,.96,.32,.66,.04,'#a52d20');
+ for(let j=0;j<3;j++)b.box(1.03,1.77-j*.17,.99,.19,.032,.02,'#fad892');
+ cityMesh(b,group);return group
+}
+function tavernList(c){
+ return roster(G.ps[G.you]).map(h=>{
+  const cost=heroPrice(h),present=h.n>=0;
+  const state=present?'出征中':h.status==='fled'?'逃回 · 保留专长':h.status==='surrender'?'携残部归来':h.status==='fallen'?'战败 · 重新修炼':'待招募';
+  const reason=present?'已在队中':musterSite(c)==null?'城门拥堵':h.res[0]<cost?'铜钱不足':'';
+  const hint=state+(present||h.status==='new'?'':' · 归队次日可行动');
+  const action=present?'✓':cost?icon(0)+cost:'接回';
+  return '<article class="guest"><div>'+
+   btn(portrait(h,48),"openHeroGallery("+h.id+",'ride',"+h.slot+")",'guestPortrait',false,'查看'+heroName(h)+'的骑乘模型')+
+   '<div class="troopDesc"><b>'+heroName(h)+' · '+heroLevel(h.xp)+' 级</b><small>'+hint+'</small></div>'+
+   btn(action,'hireHero('+h.slot+')','guestPrice',!!reason,reason||'招募'+heroName(h)+' · 随行 '+(h.status==='new'?5:total(h.army)||1)+' 人')+'</div></article>'
+ }).join('')
+}
+function hireHero(slot){
+ const t=townView,h=member(G.you,slot);
+ if(!t||t.tour||!enlist(t.c,h))return;
+ chooseHero(h);t.focusHero=true;save();redrawTownHUD();toast(heroName(h)+'已在'+cityName(t.c)+'集结')
+}
+// Site order follows the existing town geometry. Rank order follows trainingSites.
+const hallPaths=[
+ 'M3 14L7 5H25L29 14Q26 19 22 14Q19 19 16 14Q13 19 10 14Q6 19 3 14M6 17V27H26V17M11 27V20H21V27M13 6L11 14M19 6L21 14',
+ 'M5 4L11 7L25 23L22 26L7 10ZM17 24L24 17M23 24L28 29M27 4L21 7L7 23L10 26L14 21M19 16L25 10ZM8 17L15 24M9 24L4 29',
+ 'M16 3L27 8V16Q26 24 16 29Q6 24 5 16V8ZM16 7V24M9 11L16 15L23 11',
+ 'M2 13Q11 12 16 5Q21 12 30 13L27 16H5ZM7 16V26M13 16V26M19 16V26M25 16V26M4 27H28M16 3V6',
+ 'M16 2V5L22 10H10L16 5M12 10V14L6 17H26L20 14V10M10 17V21L4 25H28L22 21V17M9 25V29H23V25',
+ 'M7 29V3M8 5Q13 2 18 6Q23 9 27 5L24 12L27 19Q22 22 17 18Q13 15 7 18',
+ 'M5 6Q12 7 16 3Q20 7 27 6V15Q27 24 16 29Q5 24 5 15ZM16 9V22M10 15H22',
+ 'M10 4H22L19 9Q31 16 23 28H9Q1 16 13 9ZM11 10H21M11 18H21M16 14V23',
+ 'M3 27V7H8V12H13V7H19V12H24V7H29V27ZM12 27V21A4 4 0 0 1 20 21V27',
+ 'M6 28V10L4 9L6 3L8 9L6 10M16 28V9L13 8L16 2L19 8L16 9M26 28V10L24 9L26 3L28 9L26 10M3 16H29M3 22H29'
+];
+function hallGlyph(i){
+ return '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="'+hallPaths[i]+'"/></svg>'
+}
+function hallLabel(i){
+ const k=trainingSites.indexOf(i);
+ return k<0?townNames()[i]:townNames()[i]+' · '+grades[k]+'阶 '+units(me().id,k)[0]
+}
+function hallGrid(t,tab){
+ const p=me(),c=t.c;
+ const sites=tab?trainingSites:[...trainingSites.slice(2),0,9];
+ const selected=sites.includes(t.selected)?t.selected:tab?5:sites.find(i=>i!==9&&!p.built[buildingIndex(i)])??9;
+ const k=trainingSites.indexOf(selected);
+ const wall=selected===9,slot=buildingIndex(selected);
+ const cards=sites.map(i=>{
+  const j=trainingSites.indexOf(i),fort=i===9,index=buildingIndex(i),open=fort||available(p,j);
+  if(i===0){
+   const tip='市集 · '+(p.built[0]?'交易资源':(buildIssue(p,0)||'可建造')+' · '+coins(buildings[0][1]));
+   return '<button class="hallCard '+(p.built[0]?'':'unbuilt')+'" aria-pressed="'+(selected===0)+'" title="'+tip+'" aria-label="'+tip+'" onclick="selectLot(0)"><i class="rampart">'+hallGlyph(0)+'</i><span><b>市集</b><small>资源交易</small></span></button>'
+  }
+  const name=fort?walls[c.wall]:townNames()[i];
+  const title=fort?'升级城墙 · 常备弓手 '+wallGuard(c)+' 人':hallLabel(i)+(open?'':' · 尚未建造');
+  const detail=fort?title:title+' · '+(open?units(p.id,j)[2]+' · 每人 '+coins(prices[j]):(buildIssue(p,index)||'可建造')+' · '+coins(buildings[index][1]));
+  const mark=fort?'Lv.'+c.wall:!open?'◇':tab?'×'+p.stock[j]:'✓';
+  return '<button class="hallCard '+(open?'':'unbuilt')+'" aria-pressed="'+(i===selected)+'" title="'+detail+'" aria-label="'+detail+'" onclick="chooseHall('+i+')">'+
+   (fort?'<i class="rampart">'+hallGlyph(8)+'</i>':modelTag(p.id,j))+
+   '<span><b>'+(tab?units(p.id,j)[0]:name)+'</b><small>'+(fort?'城防':grades[j]+'阶')+'</small></span>'+
+   '<i class="hallMark">'+(fort?'':hallGlyph(i===8?9:i))+'<em>'+mark+'</em></i></button>'
+ }).join('');
+ let cost,action,hint;
+ if(wall){
+  cost=wallCosts[c.wall];
+  hint='城防弓手 ×'+wallGuard(c)+(cost?' → '+wallGuard({wall:c.wall+1}):'');
+  action=btn(!cost?'已满级':p.builtToday?'今日已建':'升级城墙','fortify()','primary',!cost||p.builtToday||!pay(p,cost||[]))
+ }else if(!available(p,k)){
+  const issue=buildIssue(p,slot);
+  cost=buildings[slot][1];
+  hint=selected===0?'市集 · 交易六种资源':'解锁 '+units(p.id,k)[0];
+  action=btn(issue||'建造','forge('+selected+')','primary',!!issue)
+ }else{
+  const n=hireMax(p,k,c);
+  hint=hallLabel(selected)+' · 驻城 '+c.army[k];
+  const qty=t.quantity=clamp(t.quantity||1,1,Math.max(1,n));
+  cost=prices[k].map(v=>v*qty);
+  const reason=!p.stock[k]?'兵源不足':!c.army[k]&&c.army.filter(Boolean).length>=5?'已满五队':k===6&&(ownHeroes(p).some(h=>h.army[6])||towns(p).some(q=>q.army[6]))?'已有七阶':'物资不足';
+  const quantity=n>1?'<div class="recruitQuantity"><button aria-label="减少" onclick="setQuantity('+k+',-1)">−</button><input id="hireCount" type="range" min="1" max="'+n+'" value="'+qty+'" oninput="setQuantity('+k+',0)" aria-label="招募人数"><button aria-label="增加" onclick="setQuantity('+k+',1)">＋</button><button class="hireMax" onclick="setQuantity('+k+','+n+')">最大</button></div>':'';
+  action=quantity+btn(n?'招募 × '+qty:reason,'recruit('+k+',townView.quantity||1)','primary hireConfirm',!n)
+ }
+ const restock=tab?'<div class="restock" title="每七日补充兵源，上限两批">'+commandArt('next')+'<span>再过 '+(7-(G.day-1)%7)+' 日<br>补充兵源</span></div>':'';
+ return '<div class="hallGrid">'+cards+restock+'</div><div class="hallOrder"><b>'+hint+'</b>'+(cost?townCost(cost):'')+'<div>'+action+'</div></div>'
+}
+function setQuantity(k,step){
+ const slider=get('hireCount');if(!slider||!townView)return;
+ const qty=townView.quantity=clamp(+slider.value+step,1,+slider.max);
+ slider.value=qty;
+ const order=slider.closest('.hallOrder');
+ order.querySelector('.hireConfirm').textContent='招募 × '+qty;
+ order.querySelector('.townCost').outerHTML=townCost(prices[k].map(n=>n*qty))
+}
+function chooseHall(i){
+ if(i===9)townTab(0,9);
+ else townTab(townView.tab,i)
+}
+function visitingHero(c){
+ const h=heroAt(c.n);
+ return h?.id===c.id?h:null
+}
+function garrisonPanel(c){
+ const h=visitingHero(c),one=!!townView.single;
+ function column(army,left){
+  const name=left?cityName(c):h?heroName(h):'未到访';
+  const label=left?'城内驻军':h?'访城英雄':'暂无访军';
+  const crest=left?hallGlyph(8):h?portrait(h,64):hallGlyph(6);
+  const info=left?walls[c.wall]+' · 城防弓手 '+wallGuard(c)+' 人':h?name+' · '+heroLevel(h.xp)+' 级':'英雄到达城门即可调兵';
+  const frame='<div class="dockCrest" title="'+info+'">'+crest+'<span>'+name+'</span></div>';
+  const stacks=[];
+  army.forEach((n,i)=>{
+   if(!n)return;
+   const to=left?h?.army:c.army;
+   const reason=!h?'需要英雄到访':!left&&total(army)<=1?'英雄须保留一名随从':!to[i]&&to.filter(Boolean).length>=5?'对方已满五队':'';
+   const max=one?1:left?n:Math.min(n,total(army)-1);
+   const tip=units(c.id,i)[0]+' ×'+n+' · '+(reason||(left?'调给'+heroName(h):'留驻本城')+' '+max+' 人');
+   stacks.push('<button class="dockUnit" data-rank="'+i+'" data-amount="'+n+'" aria-label="'+tip+'" title="'+tip+'" '+(reason?'disabled':'onclick="transfer('+i+','+left+','+max+')"')+'>'+modelTag(c.id,i)+'<strong>'+n+'</strong></button>')
+  });
+  while(stacks.length<5)stacks.push('<div class="dockEmpty" aria-hidden="true"></div>');
+  return '<section>'+frame+'<div><header>'+label+'<small>'+total(army)+' 人</small>'+(left?'<span title="'+info+'">弓手 ×'+wallGuard(c)+'</span>':'')+'</header><div class="dockSlots">'+stacks.join('')+'</div></div></section>'
+ }
+ return '<div class="armyDock">'+column(c.army,true)+'<div class="dockModes">'+
+ [false,true].map(single=>'<button aria-pressed="'+(one===single)+'" title="点击兵种肖像，'+(single?'每次调动一人':'调动整队，英雄至少留一人')+'" onclick="townView.single='+single+';redrawTownHUD()">'+(single?'单人':'整队')+'</button>').join('')+
+ '</div>'+column(h?.army||zero(),false)+'</div>'
+}
+function marketPanel(t){
+ const p=me(),trade=t.trade??={from:0,to:2,count:1};
+ const {from,to}=trade,q=marketQuote(p,from,to);
+ function shelf(side,caption){
+  return '<section><b>'+caption+'</b><div class="goodsRack">'+goods.map((name,i)=>{
+   const hint=caption+name+' · 库存 '+p.res[i];
+   return '<button title="'+hint+'" aria-label="'+hint+'" aria-pressed="'+(trade[side]===i)+'" onclick="tradeSide(\''+side+'\','+i+')">'+icon(i)+'<small>'+name+'</small></button>'
+  }).join('')+'</div></section>'
+ }
+ const qty=trade.count=clamp(trade.count,1,Math.max(1,q.max));
+ return '<div class="tradePanel">'+shelf('from','付出')+shelf('to','换取')+
+  '<div class="balance" id="tradeBill">'+tradeBill(trade,q)+'</div>'+
+  '<div class="recruitQuantity"><button aria-label="减少" onclick="tradeCount(-1)">−</button><input type="range" id="tradeSlider" min="1" max="'+Math.max(1,q.max)+'" value="'+qty+'" aria-label="交易份数" oninput="tradeCount(0)"><button aria-label="增加" onclick="tradeCount(1)">＋</button><button class="hireMax" onclick="tradeCount('+q.max+')">最大</button></div>'+
+  btn(q.max?'确认交易':goods[from]+'不足','confirmTrade()','primary',!q.max)+'</div>'
+}
+function tradeBill({from,to,count},q){
+ function side(id,n){
+  return '<span>'+icon(id)+'<b>'+Math.abs(n)+' '+goods[id]+'</b><small>结余 '+(me().res[id]+n)+'</small></span>'
+ }
+ return side(from,-count*q.give)+'<button title="交换方向" aria-label="交换方向" onclick="tradeSide(\'from\','+to+')">⇄</button>'+side(to,count*q.get)
+}
+function tradeSide(side,id){
+ const t=townView.trade,other=side==='from'?'to':'from';
+ if(t[other]===id)t[other]=t[side];
+ t[side]=id;t.count=1;redrawTownHUD()
+}
+function tradeCount(step){
+ const t=townView.trade,s=get('tradeSlider');
+ t.count=clamp(+s.value+step,1,+s.max);s.value=t.count;
+ get('tradeBill').innerHTML=tradeBill(t,marketQuote(me(),t.from,t.to))
+}
+function confirmTrade(){
+ const t=townView;
+ if(!t||t.tour||t.tab!==4||t.c.id!==G.you)return;
+ const {from,to,count}=t.trade,q=marketQuote(me(),from,to);
+ if(!exchange(me(),from,to,count))return;
+ t.trade.count=1;save();redrawTownHUD();ring(660);
+ toast(goods[from]+' −'+q.give*count+'　'+goods[to]+' +'+q.get*count)
+}
 function townSheet(tab){
- const t=townView,p=me(),c=t.c;
+ const t=townView,c=t.c,p=me();
  let html='';
- if(tab===0)html=buildings.map(([name,cost,description],i)=>{
-  const s=buildIssue(p,i)||'建造',built=p.built[i];
-  return `<article data-lot="${i}" class="${t.selected===i?'chosen':''}">
-   <div><button class="placeTitle" onclick="selectLot(${i})">${name} ›</button>${btn(s,'forge('+i+')',s==='建造'?'primary':'btn',s!=='建造')}</div>
-   <small>${description}</small>${built?'':townCost(cost)}
-   </article>`
- }).join('');
- if(tab===1)html=prices.map((cost,i)=>{
-  let u=units(p.id,i),n=hireMax(p,i),on=available(p,i),why=!on?'需'+buildings[[0,0,1,1,3,3,4][i]][0]:p.moved?'已行军':!p.stock[i]?'兵源不足':!p.army[i]&&p.army.filter(Boolean).length>=5?'已满五队':i===6&&(p.army[6]||towns(p).some(q=>q.army[6]))?'已有七阶':'物资不足';
-  return `<article><div>${modelTag(p.id,i)}<div class="troopDesc"><b>${grades[i]}阶 · ${u[0]}</b><small>${u[1]}　随军 ${p.army[i]}　可招 ${on?p.stock[i]:0}</small></div></div>
-   <small>${u[2]}</small>${townCost(cost)}<div class="hireControls">
-   ${btn(n?'招一名':why,'recruit('+i+',1)','btn',!n)}
-   ${n>1?btn('招满 '+n,'recruit('+i+','+n+')','primary'):''}</div></article>`
- }).join('');
- if(tab===2)html=p.army.map((n,i)=>n+c.army[i]?`<article><div>${modelTag(p.id,i)}<div class="troopDesc"><b>${units(p.id,i)[0]}</b><small>随军 ${n}　·　驻城 ${c.army[i]}</small></div></div>
-  <div class="hireControls">${btn('留守','transfer('+i+')','btn',!n||p.moved||total(p.army)<=1||!c.army[i]&&c.army.filter(Boolean).length===5)}
-  ${btn('归队','transfer('+i+',true)','btn',!c.army[i]||p.moved||!n&&p.army.filter(Boolean).length===5)}</div></article>`:'').join('');
- let note=tab!==0&&p.moved?'已开始行军，明日可招募和调兵。':['行军前后均可建设。每派每日限建一项，各城共享进度。','每七天补充兵源，最多积存两批。','留守一人，归队调回整队。随军最多五队。'][tab];
- return `<aside class="plate" id="townSheet"><div class="sheetHead"><h3>${['城内建设','招募兵种','驻军调遣'][tab]}</h3>${btn('×','townTab(-1)','round',false,'收起')}</div>
- <small class="sheetNote">${note}</small><div id="cityScroll">${html||'<p>暂无可调遣的队伍。</p>'}</div></aside>`
+ if(tab<2)html=hallGrid(t,tab);
+ if(tab===3)html=tavernList(c);
+ if(tab===4)html=marketPanel(t);
+ const note='在外 '+ownHeroes(p).length+' / 5 · 点肖像查看英雄';
+ return `<aside class="plate" id="townSheet"><div class="sheetHead"><h3>${['城内建设','招募兵种','','酒馆招贤','市集'][tab]}</h3>${btn('×','townTab(-1)','round',false,'收起')}</div>
+ ${tab!==3?'':'<small class="sheetNote">'+note+'</small>'}<div id="cityScroll">${html||'<p>暂无可调遣的队伍。</p>'}</div></aside>`
 }
 function townCost(cost){
  return '<div class="townCost">'+cost.map((v,i)=>v?`<span class="${me().res[i]<v?'short':''}" title="${goods[i]}">${icon(i)}${v}</span>`:'').join('')+'</div>'
@@ -273,11 +463,11 @@ function cityTasks(tab){
  const actions=[
   ['建设','M3 14Q11 13 16 7Q21 13 29 14L26 17H6ZM16 4V7M8 17V26M24 17V26M13 26V20H19V26M4 27H28M10 14H22'],
   ['招募','M3 17H21L20 14Q19 7 12 7Q5 7 4 14ZM12 5V13M5 18L4 25L8 27L9 21M12 17V22M15 21L16 27M24 17V27M19 22H29'],
-  ['驻军','M16 3Q21 7 27 7V15Q27 24 16 29Q5 24 5 15V7Q11 7 16 3ZM11 11H21M11 17L16 10L21 17M16 11V23M12 20H20']
+  ['酒馆','M8 5H24L21 10Q31 25 21 27H11Q1 25 11 10ZM10 10H22M11 18H21M16 14V23'],
+  ['市集',hallPaths[0]]
  ];
- return '<div class="cityTasks" role="group" aria-label="城务">'+actions.map(([name,path],i)=>
-  `<button aria-label="${name}" aria-pressed="${tab===i}" aria-controls="townSheet" onclick="townTab(${tab===i?-1:i})"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="${path}"/></svg></button>`
- ).join('')+'</div>'
+ return '<div class="cityTasks" role="group" aria-label="城务">'+actions.map(([name,path],j)=>{const i=j>=2?j+1:j;return `<button title="${name}" aria-label="${name}" aria-pressed="${tab===i}" aria-controls="townSheet" onclick="townTab(${tab===i?-1:i})"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="${path}"/></svg></button>`
+ }).join('')+'</div>'
 }
 function cityHUD(scroll=0){
  const t=townView,p=me(),many=t.tour||towns(p).length>1;
@@ -285,22 +475,20 @@ function cityHUD(scroll=0){
  tags.innerHTML='<div class="placePin" role="tooltip" hidden></div>';
  t.tip=tags.firstChild;t.cursor=null;t.hitKey=undefined;
  const exit=t.tour?'返回卷首':'回到地图';
- const caption=t.selected<0?t.theme.title:townNames()[t.selected];
- hud.innerHTML=`<header class="cityTop"><div class="cityTitle">${next(-1,'‹')}${badge(t.id)}<span>${factions[t.id][1]}</span>${next(1,'›')}</div>
+ const caption=t.selected===9?walls[t.c.wall]:t.selected<0?t.theme.title:townNames()[t.selected];
+ hud.innerHTML=`<header class="cityTop"><div class="cityTitle">${next(-1,'‹')}${badge(t.id)}<span>${cityName(t.c)}</span>${next(1,'›')}</div>
  ${t.tour?'<div class="cityTourNav">'+factions.map((f,i)=>btn(f[0],'townTour('+i+')',i===t.id?'current':'')).join('')+'</div>':wallet()}
  ${btn(exit+'　↗','leaveTown()','cityExit')}</header>
  <div class="townTools">
- ${btn(t.night?'日景':'夜景','townLight(townView.lightingChoice=!townView.night);redrawTownHUD()','')}${btn('全景','townTab(-1)','')}</div>
+ ${commandKey(t.night?'day':'night',t.night?'切换日景':'切换夜景','townLight(townView.lightingChoice=!townView.night);redrawTownHUD()')}${commandKey('wide','全景 (空格)','townTab(-1)')}${townScore.button()}</div>
  ${t.tab>=0?townSheet(t.tab):''}
- <div class="cityBase"><div class="citySummary">${t.tour?'城景巡游　·　'+caption:'第 '+G.day+' 日　·　驻军 '+total(t.c.army)+' 人'}</div>
- ${t.tour?'':cityTasks(t.tab)}</div>`;
+ ${t.tour?'<div class="cityBase"><div class="citySummary">城景巡游　·　'+caption+'</div></div>':'<footer id="townDock">'+garrisonPanel(t.c)+cityTasks(t.tab)+'</footer>'}`;
  const body=get('cityScroll');if(body){
   body.scrollTop=scroll;
   const target=body.querySelector('.chosen');
   if(target&&!scroll)target.scrollIntoView({block:'nearest'});
-  miniatures()
  }
- redraw=true
+ miniatures();redraw=true
 }
 // Find the top silhouette in screen space, including towers and upturned eaves.
 // Only recompute when the lot or camera changes, never for motion over one roof.
@@ -349,11 +537,11 @@ function districtPins(){
   viewport.style.cursor=lot?'pointer':''
  }
  const title=hud.querySelector('.cityTitle span');
- title.textContent=factions[t.id][1];
+ title.textContent=cityName(t.c);
  t.tip.hidden=!lot;
  if(!lot)return;
  const i=lot.userData.lot;
- t.tip.textContent=townNames()[i];
+ t.tip.textContent=hallLabel(i)+(t.tour||i===7?'':i===0?(me().built[0]?' · 交易资源':' · 待建'):!available(me(),trainingSites.indexOf(i))?' · 待建':' · 可招 '+hireMax(me(),trainingSites.indexOf(i),t.c));
  const roof=roofLabel(lot),half=t.tip.offsetWidth/2,edge=innerWidth>750?(get('townSheet')?.offsetWidth||0):0;
  const x=clamp(roof.x,half+9,innerWidth-edge-half-9);
  const top=roof.y-t.tip.offsetHeight;
@@ -367,24 +555,28 @@ function districtPins(){
  t.tip.style.transform='translate('+x+'px,'+roof.y+'px) translate(-50%,-100%)'
 }
 function forge(i){
- if(!townView||townView.tour||!build(me(),i))return;
+ const slot=buildingIndex(i);
+ if(!townView||townView.tour||slot<0||!build(me(),slot))return;
+ if(i===0)townView.tab=4;
  putDistrict(i,true);ring(320);save();
  const scroll=get('cityScroll').scrollTop;townView.selected=i;townFocus(i);cityHUD(scroll);
- toast(buildings[i][0]+'已落成')
+ toast(buildings[slot][0]+'已落成')
 }
 function recruit(i,n){
- if(!townView||townView.tour||!hire(me(),i,n))return;
- ring(640);save();cityHUD(get('cityScroll').scrollTop)
+ if(!townView||townView.tour||!hire(me(),i,n,townView.c))return;
+ townView.quantity=1;ring(640);save();redrawTownHUD()
 }
-function transfer(i,back=false){
+function transfer(i,back=false,amount=1){
  if(!townView||townView.tour)return;
- const p=me(),c=townView.c,from=back?c.army:p.army,to=back?p.army:c.army;
- if(p.moved||!from[i]||!back&&total(from)<=1||!to[i]&&to.filter(Boolean).length>=5)return;
- const n=back?from[i]:1;to[i]+=n;from[i]-=n;save();cityHUD(get('cityScroll').scrollTop)
+ const c=townView.c,p=visitingHero(c);
+ if(!p||!Number.isInteger(amount)||amount<1)return;
+ const from=back?c.army:p.army,to=back?p.army:c.army;
+ if(p.n<0||!from[i]||!back&&total(from)<=1||!to[i]&&to.filter(Boolean).length>=5)return;
+ const n=Math.min(amount,from[i],back?Infinity:total(from)-1);to[i]+=n;from[i]-=n;save();redrawTownHUD()
 }
 function leaveTown(){
  viewport.style.cursor='';
- const t=townView;townView=null;heldKeys.clear();drag=null;
+ const t=townView;townView=null;townScore.play(false);heldKeys.clear();drag=null;
  document.body.classList.remove('inside','panorama');
  stage=worldView;cam=travelCamera;clean(t.scene);t.reflect?.dispose();
  if(t.tour){
@@ -392,5 +584,5 @@ function leaveTown(){
   if(location.hash==='#city')history.replaceState(null,'',location.href.split('#')[0]);
   return home()
  }
- updateCamera();refresh();redraw=true
+ if(t.focusHero)homeCamera(true);updateCamera();refresh();redraw=true
 }

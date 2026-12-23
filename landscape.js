@@ -2,7 +2,7 @@
 // Material maps are embedded, so even a file:// launch can upload them to WebGL.
 const survey = surveyImages.map((uri,i)=>{
  const t=new T.TextureLoader().load(uri); t.wrapS=t.wrapT=T.RepeatWrapping;
- t.userData.shared=true;t.anisotropy=4;t.colorSpace=i===1||i===4?T.NoColorSpace:T.SRGBColorSpace;return t
+ t.userData.shared=true;t.anisotropy=8;t.colorSpace=i===1||i===4?T.NoColorSpace:T.SRGBColorSpace;return t
 });
 const foregroundLimit={value:0},breeze={value:0};
 const movingShade={value:new T.Vector4(1000,1000,0,1)};
@@ -53,35 +53,63 @@ function surface(mode,config={}){
   let albedo,normal='';
   if(mode==='ground'){
    program.uniforms.movingShade=movingShade;
-   program.vertexShader='attribute vec4 province; varying vec4 localSoil;\n'+program.vertexShader.replace('areaPos=position;','localSoil=province;areaPos=position;');
-   f='varying vec4 localSoil;uniform vec4 movingShade;\n'+f;
+   f='uniform vec4 movingShade;\n'+f;
    albedo=`
     vec2 st=areaPos.xz;
-    vec2 surfUV=st*.242;
-    vec3 micro=texture2D(tGrass,surfUV).rgb;
-    float m=luma(micro), damp=groundNoise(st*.43);
-    float specks=groundNoise(st*8.75)*.65+groundNoise(st*43.)*.35;
-    float offset=(specks-.5)*.46+(groundNoise(st*2.)-.5)*.28;
-    vec3 painted=texture2D(map,vMapUv+(vec2(offset,damp-.5)*.0022)).rgb;
-    float road=smoothstep(.22,.68,painted.r+offset*.83+(m-.16)*.42);
-    float gravel=clamp(luma(texture2D(tEarth,st*.265).rgb)*6.9,.15,2.5);
+    // Two physical scales keep broad foliage visible from overhead and fine
+    // blades visible at riding height. Fade only sub-pixel detail.
+    vec2 surfUV=st*.102;
+    vec2 fineUV=mat2(.8,-.6,.6,.8)*st*.317;
+    float footprint=max(length(dFdx(st)),length(dFdy(st)));
+    float detail=1.-smoothstep(.018,.105,footprint);
+    float cover=luma(texture2D(tGrass,surfUV,-.55).rgb);
+    float fine=luma(texture2D(tGrass,fineUV,-.35).rgb);
+    float m=clamp(.126+(cover-.126)*1.03+(fine-.126)*(.21+.26*detail),.028,.45);
+    float damp=groundNoise(st*.43);
+    float specks=mix(.5,groundNoise(st*9.2),.52+.48*detail);
+    float offset=(specks-.5)*.36+(groundNoise(st*2.)-.5)*.32;
+    // Distort road edges in world units, without smearing the mask's mip level.
+    vec2 roadUV=vMapUv+vec2(offset,damp-.5)*(.29/${((land.extent||48)*2).toFixed(1)});
+    #if __VERSION__ >= 300
+     vec3 painted=textureGrad(map,roadUV,dFdx(vMapUv),dFdy(vMapUv)).rgb;
+    #else
+     vec3 painted=texture2D(map,roadUV).rgb;
+    #endif
+    float road=smoothstep(.29,.62,painted.r+offset*.76+(m-.13)*.42);
+    float gravel=clamp(luma(texture2D(tEarth,st*.116,-.5).rgb)*6.9,.15,2.5);
     float shore=1.-smoothstep(.01,.83,distanceBank+offset*.71);
     float coast=smoothstep(${(land.R+5).toFixed(1)},${(land.R+11).toFixed(1)},length(st));
     shore=max(shore,coast*(1.-smoothstep(.12,.39,areaPos.y+offset*.23)));
     float hue=groundNoise(st*.21)*.45+damp*.42+specks*.13;
-    vec3 low=${land.map===2?'vec3(.23,.14,.065)':[8,11].includes(land.map)?'vec3(.145,.202,.213)':'vec3(.037,.064,.035)'};
-    vec3 high=${land.map===2?'vec3(.50,.35,.19)':[8,11].includes(land.map)?'vec3(.72,.805,.86)':'vec3(.29,.318,.091)'};
-    float weight=smoothstep(.025,.96,localSoil.a+.32*(damp-.5));
-    low=mix(low,localSoil.rgb*.147,weight);
-    high=mix(high,localSoil.rgb,weight);
-    vec3 sod=mix(low,high,smoothstep(.21,.88,hue))*(.32+5.6*m)*(.65+.47*specks);
+    vec3 low=${land.map===2?'vec3(.23,.14,.065)':[8,11].includes(land.map)?'vec3(.265,.296,.325)':'vec3(.037,.064,.035)'};
+    vec3 high=${land.map===2?'vec3(.50,.35,.19)':[8,11].includes(land.map)?'vec3(.805,.84,.87)':'vec3(.29,.318,.091)'};
+    vec3 sod=mix(low,high,smoothstep(.21,.88,hue));
+    // Snow keeps fine grain but forms longer wind-shaped ridges than grass.
+    const bool snow=${[8,11].includes(land.map)};
+    if(snow){
+     vec2 wind=mat2(.8,-.6,.6,.8)*st;
+     float drifts=groundNoise(wind*vec2(.78,4.2)+damp*1.6);
+     sod*=.78+1.55*m+.13*(specks-.5)+.16*(drifts-.5);
+    }else sod*=(.32+5.6*m)*(.73+.34*specks);
     sod=mix(sod,vec3(.175,.15,.106)*gravel,smoothstep(.39,.86,gravel)*.18+shore*.76);
     float steep=1.-abs(normalize(cross(dFdx(areaPos),dFdy(areaPos))).y);
     vec2 ledgeUV=vec2(st.x*.37-st.y*.29,areaPos.y*.56+.08*st.y);
     vec3 ledge=texture2D(tRocks,ledgeUV).rgb;
     sod=mix(sod,vec3(.28,.31,.285)*(.21+4.9*luma(ledge)),smoothstep(.085,.19,steep+offset*.086));
-    float rut=smoothstep(.48,.76,painted.r)-smoothstep(.79,.99,painted.r);
-    vec3 pathColor=vec3(.41,.277,.143)*(.38+gravel*.68+offset)*(.85+painted.r*.19-rut*.20);
+    float rut=smoothstep(.54,.71,painted.r)-smoothstep(.76,.89,painted.r);
+    // Sunlit gravel with recessed rims along the shoulders of the path.
+    vec2 cell=st*4.3,id=floor(cell);
+    float seed=hash21(id);
+    vec2 chip=(fract(cell)-.5-vec2(seed-.5,hash21(id+5.)-.5)*.53)*vec2(1.,1.42);
+    float radius=.078+.103*hash21(id-3.);
+    float rim=length(chip)-radius;
+    float aa=clamp(footprint*2.15,.012,.18);
+    float stones=(1.-smoothstep(-aa,aa,rim))*step(.64,seed)*detail;
+    float relief=clamp(.95-2.7*chip.x+2.1*chip.y,.35,1.75);
+    gravel=mix(gravel,relief,stones);
+    sod*=1.+stones*(relief-.92)*.56;
+
+    vec3 pathColor=vec3(.345,.257,.165)*(.28+gravel*.81+offset*.68)*(.83+painted.r*.21-rut*.26);
     diffuseColor.rgb=mix(sod,pathColor,road)*(.37+.63*painted.g)*mix(.28,1.,smoothstep(-.2,.23,distanceBank));
     // Contact and cast shadows of the moving mount. The landscape shadow atlas stays cached.
     vec2 foot=st-movingShade.xy;
@@ -95,8 +123,11 @@ function surface(mode,config={}){
      diffuseColor.rgb*=1.-max(contact*.48,max(mount,rider)*.42);
     }
    `;
-   normal=`vec3 groundNormal=texture2D(tNormal,surfUV).xyz-.5;
-    normal=normalize(normal+mat3(viewMatrix)*vec3(groundNormal.x,0.,-groundNormal.y)*mix(.84,.32,road));`;
+   normal=`vec3 groundNormal=texture2D(tNormal,surfUV,-.45).xyz-.5;
+    groundNormal.xy+=mat2(.8,.6,-.6,.8)*(texture2D(tNormal,fineUV).xy-.5)*detail*.52;
+    if(snow)groundNormal.xy*=.53;
+    groundNormal.xy=mix(groundNormal.xy,(texture2D(tCliffN,st*.185).xy-.5)*.54,road);
+    normal=normalize(normal+mat3(viewMatrix)*vec3(groundNormal.x,0.,-groundNormal.y)*mix(1.08,.83,road));`;
   }else if(mode==='hillside'){
    albedo=`
     vec2 uvTown=areaPos.xz*.154;
@@ -186,7 +217,7 @@ function surface(mode,config={}){
  return mat
 }
 function cartography(){
- const doc=document.createElement('canvas'),d=doc.getContext('2d'),N=3072,S=N/((land.extent||48)*2);
+ const doc=document.createElement('canvas'),d=doc.getContext('2d'),N=Math.min(renderer.capabilities.maxTextureSize,land.size>=2?4096:3072),S=N/((land.extent||48)*2);
  doc.width=doc.height=N;d.fillStyle='#00ff00';d.fillRect(0,0,N,N);d.translate(N/2,N/2);d.scale(S,S);
  d.lineCap=d.lineJoin='round';
  for(let [w,r] of [[1.37,14],[1.16,36],[.99,75],[.84,141],[.72,187],[.56,229],[.33,254]]){
@@ -202,7 +233,7 @@ function cartography(){
    d.bezierCurveTo(p.x+2.9*a,p.z+3.24,p.x+2.77*a,p.z+2.4,p.x+3.094*a,p.z+.08);d.stroke()
   }
  }
- let texture=new T.CanvasTexture(doc);texture.colorSpace=T.NoColorSpace;texture.anisotropy=4;
+ let texture=new T.CanvasTexture(doc);texture.colorSpace=T.NoColorSpace;texture.anisotropy=8;
  function shade(x,z,r,alpha=.67){
   d.globalCompositeOperation='multiply';let g=d.createRadialGradient(x,z,0,x,z,r);
   for(let k of [0,.44,1])g.addColorStop(k,'rgba(255,0,0,'+alpha*(1-k)+')');d.fillStyle=g;d.fillRect(x-r,z-r,2*r,2*r)
@@ -215,18 +246,12 @@ function meadows(){
  // Stretch only distant cells. Keep the playable grid and cartography in register.
  const extend=v=>v+Math.sign(v)*38*Math.max(0,(Math.abs(v)-land.R-8)/(span/2-land.R-8))**2;
  let g=new T.PlaneGeometry(span,span,512,512);g.rotateX(-PI/2);
- let p=g.attributes.position,a=new Float32Array(p.count),soil=new Float32Array(p.count*4);
+ let p=g.attributes.position,a=new Float32Array(p.count);
  for(let i=0;i<p.count;i++){
   let x=extend(p.getX(i)),z=extend(p.getZ(i));
   p.setXYZ(i,x,ground(x,z),z);a[i]=bank(x,z);
   g.attributes.uv.setXY(i,.5+x/span,.5-z/span);
-  const c=provinceAt(x,z);
-  if(c){
-   const dye=c3(regions[c.id].soil);
-   dye.toArray(soil,i*4);soil[4*i+3]=c.strength
-  }
  }
- g.setAttribute('province',new T.BufferAttribute(soil,4));
  g.setAttribute('banks',new T.BufferAttribute(a,1));g.computeVertexNormals();
  const field=new T.Mesh(g,surface('ground',{map:texture}));field.receiveShadow=true;stage.add(field);
  return {field,shade}
@@ -296,12 +321,12 @@ function riverSurface(){
  g.computeBoundingSphere();
  const mirror=new T.WebGLRenderTarget(768,512,{type:renderer.extensions.has('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType});
  const uniforms={flow:{value:0},mirror:{value:mirror.texture},rockN:{value:survey[4]},
-  haze:{value:new T.Vector2()},hazeColor:{value:stage.fog.color},reflectVP:{value:new T.Matrix4()}};
+  reflectVP:{value:new T.Matrix4()}};
  const mat=new T.ShaderMaterial({
   uniforms,vertexShader:`varying vec3 pt;varying vec2 channel;
    void main(){pt=position;channel=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:`varying vec3 pt;varying vec2 channel;
-  uniform vec2 haze;uniform vec3 hazeColor;uniform mat4 reflectVP;
+  uniform mat4 reflectVP;
   uniform sampler2D mirror,rockN;uniform float flow;
   void main(){
    vec2 st=pt.xz;
@@ -325,7 +350,7 @@ function riverSurface(){
    col+=vec3(.56,.71,.64)*smoothstep(.74,1.1,bankDist+abs(n.x)*.54)*(.24+abs(a.y));
    col+=vec3(1.,.88,.62)*pow(max(0.,dot(H,N)),108.)*1.7;
    col=mix(col,vec3(.084,.23,.24)+n.x*.037,estuary*.5);
-   gl_FragColor=vec4(mix(col,hazeColor,smoothstep(haze.x,haze.y,1./gl_FragCoord.w)),1.);
+   gl_FragColor=vec4(col,1.);
    #include <colorspace_fragment>
   }`
  });
@@ -337,7 +362,6 @@ function updateWater(ms){
  breeze.value=ms*.001;
  foregroundLimit.value=portraitView||pitch<.33&&span<7?Math.max(.02,cam.position.distanceTo(vec(focus.x,lookY,focus.z))-.85):0;
  uniforms.flow.value=ms*.001;
- uniforms.haze.value.set(stage.fog.near,stage.fog.far);
  let id=[focus.x,focus.z,yaw,pitch,lookY,span,innerWidth,innerHeight].join('-');
  if(stream.last===id||motion.length&&ms-stream.reflected<80)return;
  stream.last=id;stream.reflected=ms;

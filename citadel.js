@@ -167,6 +167,94 @@ function causeways(b){
   }
  }
 }
+function workModel(kind){
+ const b=new Batch(),wood='#804424',oak='#55301e',stone='#857868';
+ const snow=land.map===8||land.map===11;
+ b.cyl(0,-.139,0,.85,1.05,.38,'#786448',14);
+ for(let i=0;i<22;i++){
+  const a=i*2.4,r=.83+.09*sin(9*a);
+  b.rock(r*cos(a),-.025,r*sin(a),.157,.098+.055*cos(a*4),.12,
+   snow?'#dbdfdd':i%3?stone:'#605953',0,a)
+ }
+ if(kind===1){
+  // Threshing floor, standing rice and a raised granary.
+  pavilion(b,-.22,.1,-.29,.59,.76,.43,'#956332',false);
+  for(let i=0;i<5;i++)for(let j=0;j<8;j++){
+   const x=j*.169-.65,z=.17+i*.127,h=.31+.08*sin(j*7+i);
+   b.bar(x,.04,z,x+.035,h,z,.024,'#b18d30');
+   b.rock(x+.055,h,z,.058,.105,.066,(j+i)%2?'#ffd162':'#dea12f',1)
+  }
+  for(const h of [.19,.52]){
+   b.cyl(.53,h,-.15,.175,.19,.32,'#cda253',12);
+   b.cyl(.53,h,-.15,.19,.2,.04,wood,12)
+  }
+ }else if(kind===2){
+  // Open saw shed, drying racks and split logs.
+  for(const s of [-1,1])for(const z of [-.61,.06])b.box(s*.66,.61,z,.09,1.25,.09,wood);
+  eaves(b,0,1.18,-.28,.91,.44,.63,'#4e6960',false);
+  for(let i=0;i<4;i++)b.box(0,.15+.115*i,-.36,1.41,.086,.42,'#b77b44');
+  for(let i=0;i<3;i++)for(let j=0;j<3-i;j++){
+   const x=(j-1+i*.5)*.32;
+   const y=.23+i*.27;
+   b.cyl(x,y,.397,.157,.157,.726,oak,12,PI/2,PI/2);
+   b.cyl(x,y,.766,.129,.129,.015,'#e7b878',12,PI/2,PI/2);
+   b.cyl(x,y,.775,.076,.076,.013,'#c38a4b',10,PI/2,PI/2)
+  }
+  b.bar(-.73,.15,.59,-.63,1.15,.39,.04,wood);
+  b.box(-.51,1.04,.4,.29,.24,.087,'#afbfbd')
+ }else if(kind===3){
+  for(let i=0;i<3;i++)for(let j=0;j<3-i;j++){
+   const x=(j-1+i*.5)*.51;
+   b.box(x,.25+.36*i,-.36,.49,.33,.52,i%2?'#aaa193':'#908b85')
+  }
+  b.box(-.65,.97,.21,.11,1.9,.12,oak);
+  b.box(-.04,1.81,.21,1.7,.11,.13,wood);
+  b.bar(-.65,.98,.21,.27,1.82,.21,.06,wood);
+  b.bar(.52,1.81,.21,.52,.57,.21,.025,timber);
+  b.box(.52,.57,.21,.46,.34,.48,'#c1b6a3');
+  for(const i of [-1,1])b.box(.52+i*.13,.57,.21,.035,.38,.51,oak)
+ }else{
+  const ore=kind===0?'#cb7030':kind===4?'#7893a4':'#39c39e';
+  const glint=kind===0?'#ffd08a':kind===4?'#d1e1e6':'#b3ffe0';
+  for(let i=0;i<11;i++){
+   const a=i*PI/10;
+   const x=.69*cos(a),z=-.55*sin(a),h=.53+sin(a)*.82+.085*cos(i*1.56);
+   b.rock(x,.44,z,.37,h,.47,i%2?stone:'#605959',1,i,.12*sin(i));
+   if(snow)b.rock(x,.44+.81*h,z,.28,.165*h,.32,'#e2e7e4',1,i);
+   for(let j=0;j<4;j++){
+    const r=.9+.066*sin(i+j),y=.1+j*.168;
+    b.rock(r*cos(a),y,-r*sin(a),.112+.067*sin(a),.15,.21,j%2?'#554d4a':'#8b8278',0,j+i)
+   }
+  }
+  b.box(0,.54,.281,.79,1,.08,'#241e1c');
+  for(let j=0;j<5;j++)b.box(0,.073,.4+.14*j,.57,.039,.075,oak);
+  for(const s of [-1,1]){
+   for(const y of [.27,.85,1.04])b.box(s*.421,y,.39,.156,.059,.169,'#463e35');
+   b.cyl(s*.421,.18,.39,.115,.146,.31,stone,8);
+   b.cyl(s*.17,.14,.68,.105,.105,.073,'#242527',10,0,PI/2);
+   b.box(s*.189,.306,.686,.04,.257,.39,'#534036')
+  }
+  for(const s of [-1,1]){
+   b.box(s*.421,.54,.39,.14,1.06,.15,wood);
+   b.bar(s*.43,.71,.4,s*.19,1.02,.4,.058,oak);
+   b.box(s*.17,.1,.61,.05,.07,.76,'#aea28f')
+  }
+  b.box(0,1.07,.38,1.19,.16,.22,wood);
+  eaves(b,0,1.146,.356,.69,.26,.297,kind===5?'#2c6961':slate,false);
+  lantern(b,-.46,.94,.55,.74);
+  for(let j=0;j<10;j++){
+   const a=j*2.4;
+   b.rock(.56+.205*sin(a),.54+.047*j,.21+.17*cos(a),.098,kind===5?.46:.18,.128,ore,1,j,.57*sin(a))
+  }
+  for(let j=0;j<3;j++)b.box(0,.26+j*.087,.67,.462,.082,.414,wood);
+  for(const s of [-1,1])b.box(s*.184,.353,.882,.047,.27,.023,'#483828');
+  for(let j=0;j<12;j++){
+   const x=.147*cos(j*2.4),y=.48+.034*sin(j*3),z=.67+.116*sin(j*2.4);
+   b.rock(x,y,z,.079,.091,.087,j%3?ore:glint,0,j)
+  }
+ }
+ return b.mesh(surface('patina'))
+}
 function landmarks(shade){
  const b=new Batch();causeways(b);
  const structures=stage.userData.landmarks=[];
@@ -206,13 +294,13 @@ function landmarks(shade){
   let city=put(capital(c.origin),x,height(x,z)-.021,z);
   city.userData={node:c.n,landmark:true,top:city.userData.top};structures.push(city)
  }
- for(let n in G.shrines){
-  let {x,z}=land.pts[n],y=height(x,z);shade(x,z,1.5);
-  const tower=new Batch();
-  for(let j=0;j<4;j++){let w=.82-j*.107;pavilion(tower,0,j*.483,0,w,.351,w*.869,'#715134',false)}
-  tower.cyl(0,2.225,0,.012,.083,.435,bronze);
-  const shrine=put(tower.mesh(surface('patina')),x,y,z);
-  shrine.userData={node:+n,landmark:true,top:2.5};structures.push(shrine)
+ const works=stage.userData.workModels={};
+ for(const [n,w] of Object.entries(G.works)){
+  const {x,z,r,angle}=land.plots[n];
+  shade(x,z,1.42*r);
+  const m=works[n]=put(workModel(w.kind),x,height(x,z),z);
+  m.rotation.y=angle;m.scale.setScalar(r);
+  m.userData={node:+n,landmark:true,top:2.13*r,owner:-1};structures.push(m)
  }
  stage.add(b.mesh(surface('patina')))
 }
@@ -230,8 +318,70 @@ function pennant(b,id){
   b.quad(at(i,k),at(i+1,k),at(i+1,k+1),at(i,k+1),edge||r<2||Math.abs(r-5)<.54?'#e4c27c':silk[id],.64+.13*sin(i*.4+k*.21))
  }
 }
+function copperPile(b){
+ const rim='#ffcf61',shadow='#8c4519';
+ function stack(x,z,n,r){
+  const y=n*.049;
+  b.cyl(x,y/2,z,r,r,y,shadow,16);
+  for(let i=0;i<n;i++)b.cyl(x,i*.049+.029,z,r+.006,r+.006,.038,i%2?'#e39328':'#ffb538',16);
+  b.cyl(x,y,z,r*.89,r*.89,.009,rim,16);
+  b.box(x,y+.006,z,r*.6,.008,r*.6,'#542b17',.28)
+ }
+ stack(-.16,.006,6,.153);stack(.106,-.14,8,.14);stack(.225,.115,4,.126);
+ stack(-.27,.221,1,.097);stack(.18,.31,1,.082);
+ // A tilted cash coin with a pierced square centre and raised lip.
+ const point=(i,r,d,square=false)=>{
+  const a=i*PI/8,u=cos(a),v=sin(a),l=square?r/Math.max(Math.abs(u),Math.abs(v)):r;
+  return [l*u-.035,.206+.91*v*l+.415*d,.202-.415*v*l+.91*d]
+ };
+ for(let i=0;i<16;i++){
+  const ring=(r,R,d,D,color,hole=false)=>b.quad(point(i,r,d,hole),point(i+1,r,d,hole),point(i+1,R,D),point(i,R,D),color);
+  ring(.059,.186,.019,.019,'#e9a337',true);
+  ring(.186,.207,.025,.025,rim);ring(.207,.207,.025,-.022,'#be701b');
+  ring(.059,.207,-.022,-.022,shadow,true);
+  b.quad(point(i,.059,.019,true),point(i+1,.059,.019,true),point(i+1,.059,-.022,true),point(i,.059,-.022,true),shadow)
+ }
+}
+function lacquerChest(b){
+ const gilt='#ffce60',edge='#a25219',red='#b51d19',black='#391b17',jade='#15b99e';
+ b.box(0,.22,0,.91,.35,.595,red);
+ for(const y of [.057,.375,.417]){
+  b.box(0,y,0,.958,.044,.635,black);
+  b.box(0,y+.013,0,.963,.018,.64,gilt)
+ }
+ const arc=(x,j,r)=>[x,.43+.69*r*sin(j*PI/16),r*cos(j*PI/16)];
+ for(let i=0;i<16;i++){
+  const strip=(x,w,r,c)=>b.quad(arc(x-w,i,r),arc(x+w,i,r),arc(x+w,i+1,r),arc(x-w,i+1,r),c);
+  strip(0,.455,.302,i%2?'#db3020':red);
+  for(const s of [-1,1]){
+   b.tri([s*.455,.43,0],arc(s*.455,i,.302),arc(s*.455,i+1,.302),red);
+   for(const x of [.275,.437]){
+    strip(s*x,.029,.318,edge);strip(s*x,.019,.324,gilt)
+   }
+  }
+ }
+ for(const s of [-1,1]){
+  for(const x of [.275,.437])b.box(s*x,.226,0,.049,.34,.63,gilt);
+  for(const t of [-1,1]){
+   b.box(s*.429,.099,t*.289,.106,.126,.08,edge);
+   for(let j=0;j<3;j++)b.rock(s*.437,.12+j*.11,t*.33,.018,.018,.012,gilt);
+   b.box(s*.171,.226,t*.301,.078,.078,.019,gilt,0,PI/4);
+   b.box(s*.171,.226,t*.315,.042,.042,.015,red,0,PI/4)
+  }
+  b.box(0,.36,s*.336,.234,.234,.042,gilt,0,PI/4);
+  b.box(0,.36,s*.363,.163,.163,.02,black,0,PI/4);
+  b.rock(0,.36,s*.39,.076,.094,.044,jade,1);
+  b.box(0,.178,s*.35,.034,.114,.033,gilt)
+ }
+ b.box(0,.64,0,.214,.045,.214,gilt,PI/4);
+ b.rock(0,.67,0,.107,.06,.107,jade,1)
+}
 function hoard(k){
  let b=new Batch(),iron='#463b32',brass='#b58744',oak='#713e26';
+ if(k===0||k===9){
+  if(k===0)copperPile(b);else lacquerChest(b);
+  return b.mesh(surface('patina',{roughness:.38,metalness:.19}))
+ }
  if(k===2){
   for(let j=0;j<6;j++){
    let y=.08+Math.floor(j/3)*.146,z=(j%3-1)*.16;

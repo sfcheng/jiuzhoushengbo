@@ -50,7 +50,7 @@ console.log('12 daily steps, boot bonus and save upgrade pass');
  startState(0,2,false);
  const hero=me(),guard={f:G.you,army:[5,0,0,0,0,0,0]};
  const points=[[1,3],[0,2],[1,4],[0,4],[3,2]].map((to,n)=>({n,x:n,z:0,to}));
- land.pts=points;G.shrines={};G.cities=[];hero.n=0;
+ land.pts=points;G.works={};G.cities=[];hero.n=0;
  for(const p of G.ps)if(p!==hero)p.n=-1;
  for(const sites of [null,points]){
   land.sites=sites;G.guards={1:guard};
@@ -76,6 +76,12 @@ console.log('12 daily steps, boot bonus and save upgrade pass');
  G.ps[1].n=-1;
  assert.deepEqual(route(hero,1),[]);
 }
+{
+ startState(0,0,false);
+ G.guards={};G.works={};me().n=0;
+ land.sites=[[0,0,[1,2]],[-3,2,[0,4]],[1,1,[0,3]],[2,2,[2,4]],[3,3,[1,3]]].map(([x,z,to],n)=>({x,z,n,to}));
+ assert.deepEqual(route(me(),4),[2,3,4],'avoid a backwards detour even if it uses one fewer hop')
+}
 console.log('Guard detours, explicit targets, blocked routes, cache invalidation and neutral ownership pass');
 const player=2;startState(0,player,false);
 const p=me(),base=towns(p)[0],occupier=G.ps[3],alt=G.cities[2];
@@ -84,6 +90,66 @@ alt.id=p.id;base.id=3;checkLife();assert.equal(p.lost,null);alt.id=alt.origin;ch
 assert.equal(p.lost,5);G.sunset=true;G.day=11;checkLife();assert(!p.out);G.day=12;G.sunset=false;capture(p,alt.n);assert.equal(p.lost,null);alt.id=alt.origin;checkLife();assert.equal(p.lost,12);G.day=19;G.sunset=true;checkLife();assert(p.out);
 startState(0,2,false);towns(me())[0].id=1;me().n=-1;checkLife();assert(me().out);
 console.log('city rules pass');
+{
+ for(let id=0;id<6;id++){
+  startState(6,id,false);
+  const house=me(),[home,other]=towns(house);
+  assert.equal(G.cities.length,12);
+  assert.equal(new Set(G.cities.map(cityName)).size,12);
+  assert.equal(roster(house).length,5);
+  house.res.fill(90000);
+  house.moved=true;house.mp=2;
+  assert(hire(house,0,3,other));assert.equal(other.army[0],3);
+  assert.equal(house.army[0],10);assert.equal(home.army[0],0);
+  assert(improveWall(other));assert.equal(wallGuard(other),4);assert.equal(wallGuard(home),2);
+  assert(!improveWall(other));
+  const h=member(id,1);
+  assert(enlist(other,h));assert(!enlist(other,h));assert.equal(h.mp,dailySteps);
+  chooseHero(h);h.mp=4;h.skills=[1];h.xp=1110;h.items=[12];
+  G.goal=land.forks[3];chooseHero(house);assert.equal(me().mp,2);
+  assert.equal(G.goal,null);chooseHero(h);assert.equal(G.goal,land.forks[3]);
+  assert(!route(h,house.n).length);
+  G=restoreRoster(JSON.parse(JSON.stringify(G)));
+  assert.equal(me().slot,1);assert.equal(me().res,G.ps[id].res);
+  assert.equal(me().xp,1110);
+  const foe=G.ps[(id+1)%6],battle=enemy(foe,me().n);
+  assert.equal(commander(battle,1),me());
+  const b=combat(battle);assert.equal(b.us.filter(a=>a.wall).length,1);
+  assert(b.us.find(a=>a.wall).life===4*hp[3]);
+  assert.equal(resultOf(b).b[0],8);assert.equal(resultOf(b).archers,4);
+  const gold=me().res[0],otherGold=foe.res[0];
+  resolve(battle,{win:true,exit:'surrender',a:foe.army.slice(),b:[5,0,0,0,0,0,0]});
+  assert.equal(me().res[0],gold-1000);assert.equal(foe.res[0],otherGold+1000);
+  assert.equal(me().xp,1110);assert.equal(me().army[0],5);
+  assert.equal(me().n,-1);assert(!me().out);
+  assert.equal(heroPrice(me()),0);
+ }
+ for(const status of ['fallen','fled']){
+  startState(0,2,false);
+  const h=me(),c=towns(h)[0],foe=G.ps[0];h.xp=1500;h.skills=[0];
+  const e=enemy(h,foe.n);
+  resolve(e,{win:false,exit:status==='fled'?status:null,a:zero(),b:e.army.slice()});
+  dawn();assert.equal(h.n,-1);assert.equal(h.skills.length,status==='fallen'?0:1);
+  assert.equal(h.xp,status==='fallen'?0:1500);assert(!h.out);
+  const siege=enemy(foe,c.n),defence=combat(siege);
+  assert(defence.us.some(u=>u.wall&&ranged(u.f,u.k)));
+  assert(!resultOf(defence).win);assert(!total(resultOf(defence).b));
+  assert(enlist(c,h));assert.equal(h.mp,0);assert.equal(total(h.army),1)
+ }
+ startState(0,2,false);
+ const house=me(),c=towns(house)[0],h=member(2,1);
+ assert(enlist(c,h));dismissHero(house);c.id=4;checkLife();
+ assert(!house.out);readyHero();assert.equal(me(),h);
+ dismissHero(h);checkLife();assert(house.out);
+ startState(0,1,false);
+ const old=JSON.parse(JSON.stringify(G));delete old.selected;
+ for(const p of old.ps){delete p.retainers;delete p.slot}
+ for(const c of old.cities){delete c.name;delete c.wall}
+ G=restoreRoster(old);assert.equal(me().slot,0);assert.equal(roster(me()).length,5);
+ assert.equal(wallGuard(towns(me())[0]),2)
+}
+console.log('Six taverns, shared treasury, hero switching, saves, retreat, surrender and wall archers pass');
+
 {
  assert.deepEqual([4,5,6].map(k=>units(0,k)[0]),['金翅大鹏','散花天女','拈花尊者']);
  assert.deepEqual([4,5,6].map(k=>[ranged(0,k),fly(0,k)]),[[false,true],[true,true],[true,false]]);
@@ -106,8 +172,36 @@ startState(0,0,false);
 me().moved=true;me().mp=0;me().n=land.forks[0];
 assert.equal(buildIssue(me(),3),'需讲武堂');
 assert.equal(buildIssue(me(),2),'物资不足');
-assert(build(me(),1));assert.equal(me().mp,0);assert.equal(hireMax(me(),0),0);
-me().res.fill(999);
+assert.equal(new Set(trainingSites).size,7);
+for(const site of trainingSites.slice(2)){
+ const p={built:buildings.map((_,i)=>i===buildingIndex(site))};
+ assert.deepEqual(trainingSites.filter((_,i)=>available(p,i)),[5,6,site])
+}
+{
+ const p=me(),old=JSON.parse(JSON.stringify(G));
+ assert.deepEqual(prices.map(cost=>cost[0]),[400,800,1500,2200,3600,5500,9000]);
+ assert.deepEqual(buildings.map(v=>v[1][0]),[4000,5000,6000,8000,12000,4000]);
+ assert(!exchange(p,0,1,1));
+ const income=dailyIncome(p,2);
+ p.built[0]=true;assert(!available(p,2));
+ assert.deepEqual(dailyIncome(p,2),income);
+ const stash=p.res;p.res=goods.map(()=>12000);
+ for(let i=0;i<6;i++)for(let j=0;j<6;j++){
+  if(i===j){assert(!exchange(p,i,j,1));continue}
+  const q=marketQuote(p,i,j),before=p.res.slice();
+  for(const n of [-1,0,1.5,NaN,q.max+1])assert(!exchange(p,i,j,n));
+  assert.deepEqual(p.res,before);
+  assert(exchange(p,i,j,1));assert.equal(q.give*saleValues[i],q.get*saleValues[j]*(j?2:1));
+  before[i]-=q.give;before[j]+=q.get;assert.deepEqual(p.res,before)
+ }
+ p.res=stash;p.built[0]=false;
+ delete old.economyVersion;
+ old.ps[0].res[0]=123;old.ps[0].built=[true,false,true,false,false];
+ restoreRoster(old);restoreRoster(old);
+ assert.equal(old.ps[0].res[0],1230);assert(available(old.ps[0],2)&&available(old.ps[0],4))
+}
+assert(build(me(),1));assert.equal(me().mp,0);assert(hireMax(me(),0)>0);
+me().res.fill(99999);
 assert.equal(buildIssue(me(),0),'今日已建');assert(!build(me(),0));
 dawn();me().moved=true;assert(build(me(),3));
 dawn();towns(me())[0].id=1;assert(!build(me(),0));
@@ -131,7 +225,7 @@ console.log('target-only pickup pass');
    const h=me();h.n=+n;
    const gold=h.res[0];
    h.xp=0;take(h,9,0);
-   assert.equal(h.res[0],gold+[1000,1500,2000][tier]);
+   assert.equal(h.res[0],gold+[10000,15000,20000][tier]);
    assert.equal(h.xp,0);
    take(h,9,1);
    assert.equal(h.xp,[500,1000,1500][tier]);
@@ -265,17 +359,20 @@ let wins=[0,0,0,0,0,0],bad=[],days=0;for(let r=0;r<72;r++){let i=r%12;
  startState(i,Math.floor(r/12),false);G.spectate=true;let battles=0,rounds=0;
  for(;G.day<151&&!G.finished;){
   for(let idx of G.order){
-   let p=G.ps[idx];if(p.out||p.n<0)continue;
+   for(const p of ownHeroes(G.ps[idx])){if(p.out||p.n<0)continue;
+   let journey=[];
    while(p.mp>0&&p.n>=0&&!G.finished){
-    if(!p.moved||p.target==null||p.target===p.n)aiPlan(p);
-    let n=route(p,p.target)[0];if(n==null)break;
-    const e=enemy(p,n);p.moved=true;p.mp--;
+    if(!p.moved||p.target==null||p.target===p.n){aiPlan(p);journey=[]}
+    if(!journey.length)journey=route(p,p.target);
+    let n=journey.shift();if(n==null)break;
+    const e=enemy(p,n);if(e)journey=[];p.moved=true;p.mp--;
     if(e){let b=combat(e),r=simulate(b);battles++;rounds+=b.round;resolve(e,r)}else capture(p,n);
-    if(p.n===n){let k=claimDrop(p);if(k!=null)take(p,k);let s=G.shrines[n];if(s){s.owner=p.id;s.type=p.id===1?2:1}}
-    const alive=G.ps.filter(o=>o.n>=0&&!o.out);
+    if(p.n===n){let k=claimDrop(p);if(k!=null)take(p,k);occupyWork(p,n)}
+    const alive=fieldHeroes();
     if(new Set(alive.map(o=>o.n)).size!==alive.length)throw Error('stacked')
    }
    if(G.finished)break;
+   }
   }
   G.sunset=true;checkLife();G.sunset=false;if(!G.finished)dawn()
  }
@@ -307,6 +404,13 @@ for(let map=0;map<12;map++){
   }
  }
  startState(map,2,false);approachRoads();
+ land.verges=roadsidePlots();
+ const plots=workPlots();
+ assert.equal(Object.keys(plots).length,30);
+ for(const p of Object.values(plots)){
+  assert(p.r>.78&&bank(p.x,p.z)>1);
+  assert(mapSites.every(q=>dist(p,q)>p.r))
+ }
  const old=geography(map,2);
  assert(land.R>old.R&&land.R>geography(map,3).R);
  layouts.add(land.cities.map(n=>land.pts[n].x+','+land.pts[n].z).join('/'));
@@ -326,9 +430,18 @@ for(let map=0;map<12;map++){
  }
  for(const n in G.drops)assert(bank(mapSites[n].x,mapSites[n].z)>.6);
  const roadSteps=G.cities.map(c=>route(me(),c.n,false).length);
- land.obstacles=[{x:8,z:4,r:1.55}];connectMeadows();
+ land.obstacles=[{x:8,z:4,r:1.55},...Object.values(plots)];connectMeadows();
  for(const p of G.ps)for(const c of G.cities)if(c.id!==p.id){
   assert(route(p,c.n,false).length>dailySteps*[3,4,4,5][land.size],'starting cities too close on map '+map)
+ }
+ if(map===11){
+  const previous=geography(map,5);
+  for(const [i,home] of G.cities.slice(0,6).entries()){
+   const p=G.ps[home.id],old=previous.cities;
+   assert(Math.abs(dist(previous.pts[old[i]],previous.pts[old[i+6]])-12)<.01);
+   const steps=route(p,G.cities[i+6].n,false).length;
+   assert(steps>2*dailySteps&&steps<=3*dailySteps,'Kunlun seats should take three days to reach')
+  }
  }
  const turf=land.walkable.filter(v=>v.grass);
  assert(turf.length>100);
@@ -353,13 +466,28 @@ for(let map=0;map<12;map++){
   assert.equal(attack.at(-1),+id,'guard must remain selectable on map '+map);
   assert(attack.slice(0,-1).every(n=>!G.guards[n]&&!footprints.has(n)))
  }
- const shrine=Object.values(G.shrines)[0];
- me().n=shrine.start;assert(route(me(),shrine.end).length>1);
- shrine.owner=me().id;shrine.type=1;
- assert.deepEqual(route(me(),shrine.end),[shrine.end])
+ const sites=Object.entries(G.works);
+ for(const [n] of sites)assert.equal(route(me(),+n).at(-1),+n);
+ assert.equal(sites.length,30);
+ for(let kind=0;kind<6;kind++){
+  const nodes=sites.filter(([,s])=>s.kind===kind);
+  assert.equal(nodes.length,kind<4?6:3);
+  const n=+nodes[0][0],p=me(),rival=G.ps[3],before=dailyIncome(p,2)[kind];
+  assert(G.drops[n]==null);
+  p.n=n;G.goal=null;assert(!occupyWork(p,n));
+  G.goal=n;
+  if(G.guards[n]){assert(!occupyWork(p,n));delete G.guards[n]}
+  assert(occupyWork(p,n));assert(!occupyWork(p,n));
+  assert.equal(dailyIncome(p,2)[kind],before+workYield[kind]);
+  p.n=land.cities[0];rival.n=rival.target=n;
+  assert(occupyWork(rival,n));assert.equal(dailyIncome(p,2)[kind],before);
+  assert.equal(dailyIncome(rival,2)[kind],before+workYield[kind])
+ }
+ const n=sites[0][0],saved={shrines:{[n]:{owner:4,type:1}}};
+ restoreWorks(saved,land);assert.equal(saved.works[n].owner,4);assert(!saved.shrines)
 }
 assert.equal(layouts.size,12);
-console.log('12 expanded maps, gates, dry loot, meadow paths, obstacles and shrine shortcuts pass');
+console.log('12 expanded maps, gates, dry loot, meadow paths, obstacles, production and recapture pass');
 `, context);
 
 // Exercise the real bone transforms, without a WebGL context or texture load.
