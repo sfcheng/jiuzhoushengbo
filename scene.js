@@ -2,12 +2,39 @@
 let renderer,stage,field,cam,worldView,fightView,focus={x:-6,z:14,y:0},span=26,yaw=0,tick=0,
  pins=[],signs=[],motion=[],heroModels=[],lootModels={},flagModels=[],pathGroup,fx=[],mapMode=true,redraw=true;
 const get=id=>document.getElementById(id), put=(o,x,y,z,scene=stage)=>{o.position.set(x,y,z);scene.add(o);return o},
- river=z=>1.45*sin(.225*z+land.map*.5)+.36*cos(.55*z)-.8,
- riverWidth=z=>1.19+.28*sin(z*.41)+([3,7,10].includes(land.map)?1.85:0),
+ river=z=>channel(land.map,z),
+ riverWidth=z=>channelWidth(land.map,z,land.district),
  bank=(x,z)=>Math.abs(x-river(z))-riverWidth(z),
  relief=(x,z)=>.105*sin(.61*x+.8*z)+.094*cos(1.04*x-z*.42)+.19*sin(.27*x-.1*z),
- ground=(x,z)=>.28+relief(x,z)*.58+clamp(bank(x,z),-1,0)*.43,
  height=(x,z)=>Math.max(.32,ground(x,z));
+function easeSlope(t){
+ t=clamp(t,0,1);return t*t*(3-2*t)
+}
+// All terrain users (road, rider, vegetation and landmarks) sample the same height.
+function ground(x,z){
+ const shore=bank(x,z),base=Math.max(.195,.28+relief(x,z)*.58)+clamp(shore,-1,0)*.43;
+ const seat=land.highTemple;
+ let y=base;
+ if(seat){
+  const dx=x-seat.x,dz=z-seat.z;
+  if(Math.abs(dx)<11&&Math.abs(dz)<12){
+   // A level temple court, longer southern approach and short broken northern spur.
+   const d=Math.hypot(dx,dz*(dz>0?.88:1.12));
+   const shoulder=sin(dx*.72+dz*.44)*.39+cos(dz*.78-dx*.36)*.27;
+   const slope=easeSlope((d-2.54)/(6.9+shoulder));
+   const dry=easeSlope((shore-1.1)/seat.bankRun);
+   y+=(2.52-base)*(1-slope)*dry
+  }
+ }
+ const fringe=Math.hypot(x,z)-land.R-5;
+ if(fringe<=0)return y;
+ // Transition beyond the walkable meadow into headlands, coves and open water.
+ const m=land.map,fold=sin(x*.148+z*.078+m)+.74*cos(z*.194-x*.086)+.48*sin(z*.31+x*.207+m);
+ const coast=fringe-16-5.5*fold-4*cos(z*.091+x*.052+m);
+ const hills=Math.max(0,fold+.18)**2*.51+.25*sin(.57*x+.29*z)*cos(z*.42);
+ const outer=(.68+hills)*easeSlope(shore/3.1)-.27-.15*Math.max(0,coast)-.21*Math.max(0,fringe-32);
+ return y+(outer-y)*easeSlope(fringe/9)
+}
 let travelCamera,battleCamera,pitch=.46,lookY=1,portraitView=false;
 const heldKeys=new Set();
 function init3(){
@@ -15,6 +42,7 @@ function init3(){
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
  renderer.setPixelRatio(Math.min(devicePixelRatio*1.19,2));renderer.setSize(innerWidth,innerHeight,false);
  cam=travelCamera=new T.PerspectiveCamera(42,1,.055,240);
+ travelCamera.layers.enable(1);
  battleCamera=new T.PerspectiveCamera(31,1,.047,240);
  window.addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight,false);redraw=true});
  requestAnimationFrame(draw)
@@ -22,10 +50,10 @@ function init3(){
 function sceneBase(battle=false){
  const sc=new T.Scene();sc.background=new T.Color('#b0d7cc');
  let sun=new T.DirectionalLight('#ffebc5',battle?2.28:3.09);
- let size=battle?16:40;
- sun.position.set(-27,battle?39:31,16);sun.castShadow=true;
+ let size=battle?16:Math.max(40,land.R+7);
+ sun.position.set(-27,battle?39:31,16).multiplyScalar(size/(battle?16:40));sun.castShadow=true;
  sun.shadow.mapSize.setScalar(battle?2048:Math.min(4096,renderer.capabilities.maxTextureSize));
- Object.assign(sun.shadow.camera,{left:-size,right:size,top:size,bottom:-size,near:.1,far:116});
+ Object.assign(sun.shadow.camera,{left:-size,right:size,top:size,bottom:-size,near:.1,far:3*size+40});
  sun.shadow.bias=-.00026;sun.shadow.normalBias=.024;sun.shadow.radius=3;
  sc.add(new T.HemisphereLight(battle?'#ffeede':'#dceaff',battle?'#b5c4bc':'#b39b82',battle?1.35:1.305),sun);
  if(!battle){sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true;sc.userData.sun=sun;sc.add(mountainSky())}
@@ -34,7 +62,14 @@ function sceneBase(battle=false){
 }
 function clean(group){
  if(!group)return;
- group.traverse(o=>{if(o.isSkinnedMesh){disposeLuMesh(o);return}o.geometry?.dispose();if(!o.material?.map?.userData.shared)o.material?.map?.dispose();if(o.isInstancedMesh)o.dispose();o.material?.dispose();o.shadow?.dispose()})
+ group.traverse(o=>{
+  if(o.rig?.unit)o.userData.retired=true;
+  if(o.userData.sharedUnit){
+   o.skeleton.dispose();
+   if(o.userData.ownsFinish)o.material.dispose();
+   return
+  }
+  if(o.isSkinnedMesh){disposeHeroMesh(o);return}o.geometry?.dispose();if(!o.material?.map?.userData.shared)o.material?.map?.dispose();if(o.isInstancedMesh)o.dispose();o.material?.dispose();o.shadow?.dispose()})
 }
 function tree(b,x,y,z,h,style){
  let pine=style===0;
@@ -63,7 +98,7 @@ function mountainSky(){
  let mat=new T.ShaderMaterial({
  side:T.BackSide,depthWrite:false,
  vertexShader:`varying vec3 ray;
- void main(){ray=position;gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+position,1.);}`,
+ void main(){ray=position;gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+position,1.);gl_Position.z=gl_Position.w;}`,
  fragmentShader:worldFragment+`
  varying vec3 ray;
  void main(){
@@ -85,7 +120,17 @@ function mountainSky(){
 // original node numbers, distances, and movement costs in land.pts.
 let mapSites=[];
 function approachRoads(){
+ const temple=G.cities.find(c=>c.origin===1);
+ land.highTemple=null;
+ if(land.district&&temple){
+  const {x,z}=land.pts[temple.n];
+  land.highTemple={x,z,bankRun:clamp(bank(x,z)-2.4,3.6,5.4)}
+ }
  mapSites=land.pts.map(p=>({...p}));
+ if(land.district){
+  for(const n of land.cities)mapSites[n].z+=forecourt;
+  return
+ }
  const lanes=new Map();
  for(let path of land.links){
   for(let ids of [path,path.slice().reverse()]){
@@ -111,8 +156,33 @@ function approachRoads(){
   }
  }
 }
+// A fork can have three or more roads at arbitrary angles. Check the entire
+// footprint against the road segments, including the gaps between road nodes.
+function roadsidePlots(){
+ const edges=[];
+ for(const link of land.links)for(let i=1;i<link.length;i++){
+  const a=mapSites[link[i-1]],b=mapSites[link[i]];
+  edges.push([a,b.x-a.x,b.z-a.z])
+ }
+ return land.forks.map((n,i)=>{
+  const p=mapSites[n],id=G.cities[i].origin;
+  if(id===2)return null;
+  const r=id===0?.46:.36;
+  for(const d of [1.59,1.96,2.38])for(let j=0;j<24;j++){
+   const a=(i*7+j*11)*Math.PI/12,x=p.x+d*cos(a),z=p.z+d*sin(a);
+   if(bank(x,z)<1.14||land.cities.some(k=>dist(land.pts[k],{x,z})<3.55))continue;
+   if(edges.some(([q,dx,dz])=>{
+    const u=x-q.x,v=z-q.z,t=clamp((u*dx+v*dz)/(dx*dx+dz*dz||1),0,1);
+    return (u-dx*t)**2+(v-dz*t)**2<(r+.98)**2
+   }))continue;
+   return {x,z,r}
+  }
+  return null
+ })
+}
 function buildWorld(){
  land.obstacles=[];
+ movingShade.value.x=1000;
  approachRoads();
  clean(worldView);clean(fightView);stream?.mirror.dispose();fightView=null;rand=seed(338+land.map);
  mapMode=true;stage=worldView=sceneBase();portraitView=false;heldKeys.clear();document.body.classList.remove('panorama');
@@ -120,22 +190,34 @@ function buildWorld(){
  stage.add(fill);stage.userData.portraitFill=fill;
  const terrain=meadows(),{shade}=terrain,{plant,flush}=nursery(),rockwork=new Batch();
  field=terrain.field;
+ land.verges=roadsidePlots();
+ land.obstacles.push(...land.verges.filter(Boolean));
  const centers=land.cities.map(n=>land.pts[n]);
+ const cells=new Map();
+ for(const p of [...mapSites,...land.obstacles]){
+  const k=Math.floor(p.x/4)+64*Math.floor(p.z/4);
+  if(!cells.has(k))cells.set(k,[]);
+  cells.get(k).push(p)
+ }
  function clear({x,z},r){
   if(bank(x,z)<r*.74)return false;
   for(let p of centers){
    let dx=Math.abs(x-p.x),dz=z-p.z;
    if(dx<2.58+r&&Math.abs(dz)<2+r||r>0&&dx<2.35+r&&dz>0&&dz<7.5+r)return false
   }
-  for(let p of mapSites){
-   let dx=p.x-x,dz=p.z-z;if(dx*dx+dz*dz<(r+.65)**2)return false
+  const limit=r+.71;
+  for(let i=Math.floor((x-limit)/4);i<=(x+limit)/4;i++)for(let j=Math.floor((z-limit)/4);j<=(z+limit)/4;j++){
+   const nearby=cells.get(i+64*j);if(!nearby)continue;
+   for(const p of nearby){
+    let dx=p.x-x,dz=p.z-z;if(dx*dx+dz*dz<limit*limit)return false
+   }
   }
   return true
  }
- rocksAndHills(rockwork,clear,shade,plant);greenBelt(clear,shade,plant,rockwork);flush();
- for(let i=0;i<640;i++){
-  let z=68*rand()-34,s=rand()<.5?-1:1,x=river(z)+s*(riverWidth(z)+rand()*.41-.24),r=.05+rand()*.226;
-  outcrop(rockwork,x,ground(x,z)-.137,z,r,r+.09,r*.77,8)
+ scatteredStones(rockwork,clear,shade);provinceScenery(clear,shade,plant,rockwork);greenBelt(clear,shade,plant,rockwork);flush();
+ for(let i=0;i<(land.R+9)*6;i++){
+  let z=(rand()*2-1)*(land.R+9),s=rand()<.5?-1:1,x=river(z)+s*(riverWidth(z)+rand()*.41-.24),r=.055+rand()*.16;
+  meadowStone(rockwork,x,z,r,.59)
  }
  stage.add(rockwork.mesh(surface('stone')));riverSurface();landmarks(shade);
  pathGroup=new T.Group();stage.add(pathGroup);
@@ -145,11 +227,16 @@ function initObjects(){
  heroModels=[];flagModels=[];lootModels={};pins=[];signs=[];
  for(let p of G.ps){
   let h=mountedHero(p.id);h.scale.setScalar(.49);h.rotation.y=PI-.71;heroModels.push(h);stage.add(h);
-  if(p.id===2)loadLuModel().then(root=>{
-   if(!heroModels.includes(h)){disposeLuModel(root);return}
-   h.rig.fitLu(root);
-   worldView.userData.sun.shadow.needsUpdate=true;redraw=true
-  }).catch(err=>console.warn('Using fallback rider for 陆惊鸿',err));
+  {
+   const markerBatch=new Batch();pennant(markerBatch,p.id);
+   const marker=markerBatch.mesh();h.add(marker);
+   attachRiderPair(p.id,h,()=>heroModels.includes(h)).then(ready=>{
+    if(!ready)return;
+    h.remove(marker);clean(marker);
+    if(motion[0]?.m===h)cacheMarchShadows(motion[0]);
+    worldView.userData.sun.shadow.needsUpdate=true;redraw=true
+   })
+  }
   let b=new Batch();pennant(b,p.id);flagModels.push(b.mesh(surface('patina',{fabric:'pennant'})));stage.add(flagModels.at(-1))
  }
  for(let n in G.drops){
@@ -157,24 +244,36 @@ function initObjects(){
   let [a,b]=pt.to.map(i=>mapSites[i]);let theta=b?Math.atan2(b.x-a.x,b.z-a.z):0;
   let offset=pt.to.length>2?.51:.417,x=pt.x+offset*cos(theta),z=pt.z-offset*sin(theta);
   if(bank(x,z)<-.05&&bank(pt.x,pt.z)>.45){x=2*pt.x-x;z=2*pt.z-z}
-  lootModels[n]=put(m,x,walkHeight(x,z),z)
+  lootModels[n]=put(m,x,walkHeight(x,z),z);
+  if(land.highTemple&&dist({x,z},land.highTemple)<10&&bank(x,z)>1.4){
+   const normal=vec(ground(x-.22,z)-ground(x+.22,z),.44,ground(x,z-.22)-ground(x,z+.22));
+   m.quaternion.setFromUnitVectors(vec(0,1,0),normal.normalize())
+  }
  }
  for(let n in G.guards){
-  let p=mapSites[n],m=troop(G.guards[n].f,G.guards[n].army.findIndex(count=>count>0));
-  m.scale.setScalar(.426);m.rotation.y=-.45;m.userData.node=+n;lootModels['g'+n]=put(m,p.x+.55,walkHeight(p.x+.55,p.z+.62),p.z+.62)
+  const m=troop(G.guards[n].f,G.guards[n].army.findIndex(count=>count>0));
+  const {x,z}=guardSpot(mapSites[n]);
+  m.scale.setScalar(.426);m.rotation.y=-.45;m.userData.node=+n;lootModels['g'+n]=put(m,x,walkHeight(x,z),z)
  }
- }
+}
+function guardSpot(p){
+ if(bank(p.x,p.z)<.29)return p;
+ return {x:p.x+(bank(p.x+.55,p.z+.62)<.19?-.55:.55),z:p.z+.62}
+}
 const decks=[];
-function walkHeight(x,z){
- let y=ground(x,z)-.007;
+function bridgeHeight(x,z){
+ let y=0;
  for(let {a,c,s,l} of decks){
   let X=x-a.x,Z=z-a.z;
   if(Math.abs(X*s+Z*c)>.657)continue;
   let t=X*c-Z*s,d=Math.max(-t,t-l);
   if(d<=0)return .628;
-  if(d<.816)y=Math.max(y,.622+(y-.596)*Math.floor(d/.136)/5)
+  if(d<.816)y=Math.max(y,.622+(ground(x,z)-.603)*Math.floor(d/.136)/5)
  }
  return y
+}
+function walkHeight(x,z){
+ return Math.max(ground(x,z)-.007,bridgeHeight(x,z))
 }
 function anchor(p){
  let k=mapSites[p.n];if(!k)return vec(0,0,0);
@@ -242,11 +341,13 @@ function showPath(arr=[],target=null,pickup=false){
   u=a
  });
  if(target!=null){
-  const v=pickup?lootModels[target]?.position:mapSites[target];
+  const guard=G.guards[target],v=guard?lootModels['g'+target]?.position:pickup?lootModels[target]?.position:mapSites[target];
   if(v){
    let Y=walkHeight(v.x,v.z)+.057;
-   let ring=new T.Mesh(new T.RingGeometry(.382,.426,64),new T.MeshBasicMaterial({color:pickup?'#ffd361':'#fff8bd',side:T.DoubleSide}));
-   ring.rotation.x=-PI/2;put(ring,v.x,Y,v.z,pathGroup)
+   let ring=new T.Mesh(new T.RingGeometry(.382,.426,64),new T.MeshBasicMaterial({color:guard?'#ff6842':pickup?'#ffd361':'#fff8bd',side:T.DoubleSide}));
+   const h=(x,z)=>walkHeight(v.x+x,v.z+z);
+   ring.quaternion.setFromUnitVectors(vec(0,0,1),vec(h(-.2,0)-h(.2,0),.4,h(0,-.2)-h(0,.2)).normalize());
+   put(ring,v.x,Y,v.z,pathGroup)
   }
  }
  if(arr.length)pathGroup.add(b.mesh(new T.MeshBasicMaterial({vertexColors:true})));
@@ -286,6 +387,7 @@ function updateCamera(){
   lookY=(portraitView?player.position.y:Math.max(.15,ground(focus.x,focus.z)))+(portraitView?.786+.325*close:Math.min(1.22,.709+span*.026));
   let x=focus.x+sin(yaw)*cos(pitch)*r,z=focus.z+cos(yaw)*cos(pitch)*r;
   cam.near=.055;
+  cam.far=Math.max(240,r+128);
   cam.position.set(x,Math.max(lookY+r*sin(pitch),ground(x,z)+.27),z);cam.lookAt(focus.x,lookY,focus.z);
   const fill=worldView.userData.portraitFill;
   fill.intensity=.62*close;
@@ -295,7 +397,7 @@ function updateCamera(){
  cam.updateProjectionMatrix();cam.updateMatrixWorld()
 }
 function draw(ms){
- requestAnimationFrame(draw);if(heroGallery||!stage||!get('screen').hidden||document.hidden)return;
+ requestAnimationFrame(draw);if(heroGallery||modal==='rank'||!stage||!get('screen').hidden||document.hidden)return;
  let dt=Math.min(.065,(ms-tick)*.001),moving=heldKeys.size;
  if(ms-tick<32&&!entrance&&!redraw&&!moving&&!motion.length&&!fx.length)return;tick=ms;
  if(townView){townFrame(ms,dt);return}
@@ -306,7 +408,7 @@ function draw(ms){
   }
   if(moving&&!modal&&!busy){
    let step=Math.min(span*.52,13)*dt,axis=(a,b)=>+heldKeys.has(a)-heldKeys.has(b);
-   if(heldKeys.has('KeyQ')||heldKeys.has('KeyE')){yaw+=axis('KeyE','KeyQ')*dt*1.53;redraw=true}
+   if(heldKeys.has('ArrowRight')||heldKeys.has('ArrowLeft')){yaw+=axis('ArrowRight','ArrowLeft')*dt*1.53;redraw=true}
    if(heldKeys.has('ArrowDown')||heldKeys.has('ArrowUp')){tiltCamera(axis('ArrowUp','ArrowDown')*dt);redraw=true}
    let dx=axis('KeyD','KeyA'),dz=axis('KeyS','KeyW');if(dx||dz)moveCamera(dx*step,dz*step)
   }
@@ -318,13 +420,16 @@ function draw(ms){
    battleOrbit(axis('KeyQ','KeyE')*dt*215,axis('ArrowUp','ArrowDown')*dt*200)
   }
   foregroundLimit.value=0;breeze.value=ms*.001;
-  for(let i=0;i<chars.length;i++)if(chars[i].visible&&chars[i]!==fx[0]?.m)idlePose(chars[i],ms*.001+i*1.79);
-  animateCombat(ms)
+  for(let i=0;i<chars.length;i++)if(chars[i].visible&&chars[i]!==fx[0]?.m&&!chars[i].userData.reacting)idlePose(chars[i],ms*.001+i*1.79);
+  if(spellShow)spellShow.frame(ms);else{animateCombat(ms);animateCasts(ms)}
  }
  updateCamera();
  if(mapMode){
   if(redraw||motion.length)placePins();
   updateWater(ms)
- }else placeRanks();
+ }else{
+  if(redraw&&battleHover&&!battleHoverFrame)hoverSquad();
+  placeRanks()
+ }
  renderFrame();redraw=false
 }

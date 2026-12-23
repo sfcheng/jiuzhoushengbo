@@ -16,11 +16,11 @@ function townTour(id=2){
 function openTown(c,tab,tour){
  viewport.style.cursor='';
  const old=townView;
- if(old){clean(old.scene);old.reflect.dispose()}
+ if(old){clean(old.scene);old.reflect?.dispose()}
  shut();heldKeys.clear();entrance=null;drag=null;screenEl.hidden=true;
  document.body.classList.remove('panorama');document.body.classList.add('inside');
- const id=c.origin,theme=hamlets[id];
- const t=townView={id,theme,c,tour,scene:new T.Scene(),tab,selected:-1,lots:[],boats:[],hover:null,cursor:null,night:old?.night??(id===5),people:[],dusk:{value:0},stars:[]};
+ const id=c.origin,theme=hamlets[id],plan=cityPlans[id];
+ const t=townView={id,theme,plan,c,tour,scene:new T.Scene(),tab,selected:-1,lots:[],boats:[],hover:null,cursor:null,night:old?.lightingChoice??(id===5),lightingChoice:old?.lightingChoice,people:[],dusk:{value:0},stars:[]};
  const prior=rand;rand=seed(918+id*153);
  stage=t.scene;cam=cityCamera;
  stage.background=new T.Color(theme.mist);stage.fog=new T.Fog(theme.mist,29,68);
@@ -30,10 +30,16 @@ function openTown(c,tab,tour){
  Object.assign(sun.shadow.camera,{left:-19,right:19,top:18,bottom:-18,near:.1,far:82});
  sun.shadow.bias=-.00019;sun.shadow.normalBias=.015;sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true;
  const hemi=t.hemi=new T.HemisphereLight('#e1f2ff','#afa290',1.69);
- t.sky=mountainSky();stage.add(sun,hemi,t.sky);
+ t.sky=mountainSky();
+ // Blend the distant horizon into this valley's fog, including below the skyline.
+ const sky=t.sky.material;
+ sky.uniforms.valleyTint={value:stage.fog.color};
+ sky.fragmentShader='uniform vec3 valleyTint;\n'+sky.fragmentShader.replace(
+  'gl_FragColor=vec4(color,1.);','gl_FragColor=vec4(mix(valleyTint,color,smoothstep(.0,.26,v.y)),1.);');
+ stage.add(sun,hemi,t.sky);
  foregroundLimit.value=0;
- streetSurface(t);riverVillage(t);
- cityLots.forEach((_,i)=>putDistrict(i));
+ if(plan.river){streetSurface(t);riverVillage(t)}else realmScenery(t);
+ plan.sites.forEach((_,i)=>putDistrict(i));
  townLife(t);townLight(t.night);townHome(true);
  rand=prior;
  if(tab>=0)townTab(tab);else cityHUD();
@@ -42,7 +48,8 @@ function openTown(c,tab,tour){
 function putDistrict(i,animate=false){
  const t=townView,old=t.lots[i];
  if(old){stage.remove(old);clean(old)}
- const lot=lotBuilding(i,i>=5||me().built[i],t.theme,t.id);
+ const done=i>=5||me().built[i];
+ const lot=t.plan.river?lotBuilding(i,done,t.theme):realmBuilding(t,i,done);
  stage.add(lot);t.lots[i]=lot;
  if(animate){
   t.sun.shadow.needsUpdate=true;
@@ -54,6 +61,11 @@ function putDistrict(i,animate=false){
  }
 }
 function townLife(t){
+ if(t.plan.river)riverLife(t);else realmLife(t);
+ const glow=new T.Points(new T.BufferGeometry(),new T.PointsMaterial({size:.085,color:'#ffdd8d',transparent:true,depthWrite:false}));
+ t.glow=glow;glow.visible=false;stage.add(glow)
+}
+function riverLife(t){
  // Animated inhabitants use the articulated travel rig. All feet stay on the local paving.
  for(let j=0;j<7;j++){
   const guard=j>=4,id=guard?me().id:[t.id,0,1,2][j],m=traveler(id);
@@ -74,39 +86,46 @@ function townLife(t){
   }
  }
  cityMesh(b);
- const glow=new T.Points(new T.BufferGeometry(),new T.PointsMaterial({size:.085,color:'#ffdd8d',transparent:true,depthWrite:false}));
- t.glow=glow;glow.visible=false;stage.add(glow)
 }
 function townLight(night){
- const t=townView;t.night=night;t.sky.visible=!night;t.fleet.visible=night||t.id===0;
+ const t=townView;t.night=night;t.sky.visible=!night;if(t.fleet)t.fleet.visible=night||t.id===0;
  t.sun.intensity=night?.791:3.16;t.sun.color.set(night?'#adc2ff':t.theme.sun);
  t.hemi.intensity=night?.571:1.574;t.hemi.color.set(night?'#87aeff':'#d7eaff');
- stage.fog.color.set(night?'#29334f':t.theme.mist);stage.background.copy(stage.fog.color);
- t.reflected=null;t.dusk.value=night?1:0;t.water.uniforms.light.value=night?.263:1;
+ stage.fog.color.set(night?(t.plan.dark||'#29334f'):t.theme.mist);stage.background.copy(stage.fog.color);
+ t.reflected=null;t.dusk.value=night?1:0;if(t.water)t.water.uniforms.light.value=night?.263:1;
  if(!t.lamps){
   t.lamps=[];
-  for(let [x,z] of [[-6.979,4.708],[3.521,-4.102],[-6.029,.551],[6.284,1.06],[.629,7.56],[-8.932,-4.49]]){
-   const l=put(new T.PointLight('#ff8b3f',0,5.83,1.68),x,townGround(x,z)+1.227,z);t.lamps.push(l)
+  const points=t.plan.river?[[-6.979,4.708],[3.521,-4.102],[-6.029,.551],[6.284,1.06],[.629,7.56],[-8.932,-4.49]]:t.plan.sites;
+  for(let [x,z,y=townGround(x,z),a=0,r=0] of points){
+   const l=put(new T.PointLight(t.plan.lamp||'#ff8b3f',0,6,1.68),x+sin(a)*r,y+1.37,z+cos(a)*r);t.lamps.push(l)
   }
  }
- for(let l of t.lamps)l.intensity=night?3.12:0;
+ for(let l of t.lamps)l.intensity=night?(t.id===5?6.5:3.12):0;
  redraw=true
 }
 function townHome(immediate=false){
  const t=townView;
- const dest={x:0,y:2.247,z:.118,yaw:-.103,pitch:.456,range:28.82};
+ const dest={...t.plan.camera};
  if(immediate){t.a=dest;t.to=null}else t.to=dest
 }
 function townFocus(i){
- const t=townView,[x,z,y,angle]=cityLots[i];
- t.to={x,z,y:y+[1.1,1,.939,1.737,1.994,.832,.915][i],yaw:angle+.268,pitch:i===1?.432:.342,range:i===3?13.77:i===4?12.56:10.8}
+ const t=townView,[x,z,y,angle,r,h]=t.plan.sites[i];
+ if(!t.plan.river){
+  const tall=h>4.5;
+  t.to={x,z,y:y+h*.5,yaw:angle+.18,pitch:tall?.32:.415,range:Math.max(8.8,r*3.6,h*2.31)};
+  return
+ }
+ t.to={x,z,y:y+[1.1,1,.939,2.21,2.33,.832,.915][i],yaw:angle+.268,pitch:i===1?.432:.342,range:i===3?15.1:i===4?12.56:10.8}
 }
 function townLens(){
  const t=townView,a=t.a,aspect=innerWidth/innerHeight;
  const panel=document.body.classList.contains("panorama")?null:get("townSheet");
  let offset=panel&&innerWidth>750?panel.offsetWidth+20:0;
- const d=a.range*Math.max(1,1.524/Math.max(.49,aspect-offset/innerHeight));
+ const d=a.range*Math.max(1,1.524/Math.max(1.06,aspect-offset/innerHeight));
  const l=d*cos(a.pitch);
+ // On narrow viewports the lens pulls back through the scenic mountains.
+ // Keep the whole courtyard visible and clip the scenery on the camera side.
+ cam.near=Math.max(.061,d-17);
  cam.aspect=aspect;cam.clearViewOffset();
  if(offset)cam.setViewOffset(innerWidth,innerHeight,offset*.5,0,innerWidth,innerHeight);
  cam.position.set(a.x+sin(a.yaw)*l,a.y+sin(a.pitch)*d,a.z+cos(a.yaw)*l);
@@ -146,14 +165,23 @@ function townFrame(ms,dt){
  }
  breeze.value=time;
  if(!stillFigures.matches){
-  t.wheel.rotation.z=time*.293;t.fleet.position.z=.075*sin(time*.671);
+  if(t.wheel)t.wheel.rotation.z=time*.293;
+  if(t.fleet)t.fleet.position.z=.075*sin(time*.671);
+  for(const fn of t.motion||[])fn(time);
   t.boats.forEach((m,i)=>{m.position.y=.023+.028*sin(1.54*time+i);m.rotation.z=.052*sin(1.35*time+i)});
   for(let {m,path,phase} of t.people){
    if(!path){idlePose(m,time+phase);continue}
    const [x0,z0]=path[0],[x1,z1]=path.at(-1),p=(time*.064+phase)%2,r=p>1?2-p:p,x=x0*(1-r)+x1*r,z=z0*(1-r)+z1*r;
    const q=(x-bends(z))/(breadth(z)+.758),onBridge=z0===z1&&Math.abs(q)<1;
-   m.position.set(x,onBridge?.399+(1-q*q)*.532:townGround(x,z)+.062,z);
-   m.rotation.y=Math.atan2(x1-x0,z1-z0)+(p>1?PI:0);
+   if(path.point){
+    m.position.set(...path.point(r));
+    const ahead=path.point(r+.001);
+    m.rotation.y=Math.atan2(ahead[0]-m.position.x,ahead[2]-m.position.z)
+   }else{
+    m.position.set(x,onBridge?.399+(1-q*q)*.532:townGround(x,z)+.062,z);
+    m.rotation.y=Math.atan2(x1-x0,z1-z0)
+   }
+   if(p>1)m.rotation.y+=PI;
    let a=(time+phase)*6.992;
    for(let leg of m.rig.legs){
     let u=sin(a)*leg.s,swing=leg.s*cos(a);
@@ -166,12 +194,12 @@ function townFrame(ms,dt){
   }
   let v=t.petals.geometry.attributes.position;
   for(let i=0;i<v.count;i++){
-   let y=v.getY(i)-dt*(.27+.08*(i%4));
-   v.setXYZ(i,(v.getX(i)+dt*(.237+.17*sin(time+i))+14)%28-14,y<0?7:y,v.getZ(i)+dt*.133*sin(time+i*.37))
+   let y=v.getY(i)+(t.id===5?1:-1)*dt*(.27+.08*(i%4));
+   v.setXYZ(i,(v.getX(i)+dt*(.237+.17*sin(time+i))+14)%28-14,y<0?9:y>9?0:y,v.getZ(i)+dt*.133*sin(time+i*.37))
   }
   v.needsUpdate=true
  }
- townLens();districtPins();reflectTown(t);renderFrame();redraw=false
+ townLens();districtPins();if(t.reflect)reflectTown(t);renderFrame();redraw=false
 }
 function reflectTown(t){
  const eye=t.mirrorEye,a=t.a,key=[...Object.values(a),innerWidth,innerHeight,t.tab].join('/');
@@ -181,9 +209,11 @@ function reflectTown(t){
  eye.copy(cam);eye.position.y*=-1;eye.up.set(0,-1,0);
  if(eye.view?.enabled){eye.view.offsetX*=-1;eye.updateProjectionMatrix()}
  eye.lookAt(a.x,-a.y,a.z);
- t.turf.visible=t.stream.visible=false;
+ if(t.turf)t.turf.visible=false;
+ t.stream.visible=false;
  renderer.setRenderTarget(t.reflect);renderer.render(stage,eye);renderer.setRenderTarget(null);
- t.turf.visible=t.stream.visible=true
+ if(t.turf)t.turf.visible=true;
+ t.stream.visible=true
 }
 function townTab(tab,lot=-1){
  const t=townView;t.tab=tab;t.selected=lot;t.reflected=null;
@@ -211,16 +241,11 @@ function townShift(dir){
  const all=towns(me());
  openTown(all[(all.indexOf(t.c)+dir+all.length)%all.length],t.tab,false)
 }
-function lotState(p,i){
- const cost=buildings[i][1];
- let need=i===3?1:i===4?3:-1;
- return p.built[i]?'已落成':need>=0&&!p.built[need]?'需'+buildings[need][0]:p.builtToday?'今日已建':p.moved?'明日再建':!pay(p,cost)?'物资不足':'建造'
-}
 function townSheet(tab){
  const t=townView,p=me(),c=t.c;
  let html='';
  if(tab===0)html=buildings.map(([name,cost,description],i)=>{
-  const s=lotState(p,i),built=p.built[i];
+  const s=buildIssue(p,i)||'建造',built=p.built[i];
   return `<article data-lot="${i}" class="${t.selected===i?'chosen':''}">
    <div><button class="placeTitle" onclick="selectLot(${i})">${name} ›</button>${btn(s,'forge('+i+')',s==='建造'?'primary':'btn',s!=='建造')}</div>
    <small>${description}</small>${built?'':townCost(cost)}
@@ -236,7 +261,7 @@ function townSheet(tab){
  if(tab===2)html=p.army.map((n,i)=>n+c.army[i]?`<article><div>${modelTag(p.id,i)}<div class="troopDesc"><b>${units(p.id,i)[0]}</b><small>随军 ${n}　·　驻城 ${c.army[i]}</small></div></div>
   <div class="hireControls">${btn('留守','transfer('+i+')','btn',!n||p.moved||total(p.army)<=1||!c.army[i]&&c.army.filter(Boolean).length===5)}
   ${btn('归队','transfer('+i+',true)','btn',!c.army[i]||p.moved||!n&&p.army.filter(Boolean).length===5)}</div></article>`:'').join('');
- let note=p.moved?'已开始行军，明日可以继续整军。':['每派每日可建一项，所有城池共享建设进度。','每七天补充兵源，最多积存两批。','留守一人，归队调回整队。随军最多五队。'][tab];
+ let note=tab!==0&&p.moved?'已开始行军，明日可招募和调兵。':['行军前后均可建设。每派每日限建一项，各城共享进度。','每七天补充兵源，最多积存两批。','留守一人，归队调回整队。随军最多五队。'][tab];
  return `<aside class="plate" id="townSheet"><div class="sheetHead"><h3>${['城内建设','招募兵种','驻军调遣'][tab]}</h3>${btn('×','townTab(-1)','round',false,'收起')}</div>
  <small class="sheetNote">${note}</small><div id="cityScroll">${html||'<p>暂无可调遣的队伍。</p>'}</div></aside>`
 }
@@ -244,6 +269,16 @@ function townCost(cost){
  return '<div class="townCost">'+cost.map((v,i)=>v?`<span class="${me().res[i]<v?'short':''}" title="${goods[i]}">${icon(i)}${v}</span>`:'').join('')+'</div>'
 }
 function redrawTownHUD(){cityHUD(get("cityScroll")?.scrollTop)}
+function cityTasks(tab){
+ const actions=[
+  ['建设','M3 14Q11 13 16 7Q21 13 29 14L26 17H6ZM16 4V7M8 17V26M24 17V26M13 26V20H19V26M4 27H28M10 14H22'],
+  ['招募','M3 17H21L20 14Q19 7 12 7Q5 7 4 14ZM12 5V13M5 18L4 25L8 27L9 21M12 17V22M15 21L16 27M24 17V27M19 22H29'],
+  ['驻军','M16 3Q21 7 27 7V15Q27 24 16 29Q5 24 5 15V7Q11 7 16 3ZM11 11H21M11 17L16 10L21 17M16 11V23M12 20H20']
+ ];
+ return '<div class="cityTasks" role="group" aria-label="城务">'+actions.map(([name,path],i)=>
+  `<button aria-label="${name}" aria-pressed="${tab===i}" aria-controls="townSheet" onclick="townTab(${tab===i?-1:i})"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="${path}"/></svg></button>`
+ ).join('')+'</div>'
+}
 function cityHUD(scroll=0){
  const t=townView,p=me(),many=t.tour||towns(p).length>1;
  const next=(s,text)=>many?btn(text,'townShift('+s+')','switchCity',false,s<0?'上一城':'下一城'):'';
@@ -255,11 +290,10 @@ function cityHUD(scroll=0){
  ${t.tour?'<div class="cityTourNav">'+factions.map((f,i)=>btn(f[0],'townTour('+i+')',i===t.id?'current':'')).join('')+'</div>':wallet()}
  ${btn(exit+'　↗','leaveTown()','cityExit')}</header>
  <div class="townTools">
- ${btn(t.night?'日景':'夜景','townLight(!townView.night);redrawTownHUD()','')}${btn('全景','townTab(-1)','')}</div>
+ ${btn(t.night?'日景':'夜景','townLight(townView.lightingChoice=!townView.night);redrawTownHUD()','')}${btn('全景','townTab(-1)','')}</div>
  ${t.tab>=0?townSheet(t.tab):''}
  <div class="cityBase"><div class="citySummary">${t.tour?'城景巡游　·　'+caption:'第 '+G.day+' 日　·　驻军 '+total(t.c.army)+' 人'}</div>
- ${t.tour?'':`<div class="cityTasks">${['建设','招募','驻军'].map((name,i)=>btn(name,'townTab('+i+')',t.tab===i?'chosen':'')).join('')}</div>`}
- <div class="cityKeys">右键环绕　·　滚轮缩放　·　H 赏景</div></div>`;
+ ${t.tour?'':cityTasks(t.tab)}</div>`;
  const body=get('cityScroll');if(body){
   body.scrollTop=scroll;
   const target=body.querySelector('.chosen');
@@ -280,6 +314,12 @@ function roofLabel(lot){
  let left=Infinity,right=-Infinity,top=Infinity;
  lot.traverseVisible(o=>{
   if(!o.isMesh)return;
+  if(o.isInstancedMesh){
+   // Its source positions omit the branch transforms of the spirit canopy.
+   const bounds=new T.Box3().setFromObject(o).applyMatrix4(vp);
+   left=Math.min(left,bounds.min.x);right=Math.max(right,bounds.max.x);
+   top=Math.min(top,1-bounds.max.y);return
+  }
   const vertices=o.geometry.attributes.position;
   matrix.multiplyMatrices(vp,o.matrixWorld);
   for(let k=0;k<vertices.count;k++){
@@ -346,7 +386,7 @@ function leaveTown(){
  viewport.style.cursor='';
  const t=townView;townView=null;heldKeys.clear();drag=null;
  document.body.classList.remove('inside','panorama');
- stage=worldView;cam=travelCamera;clean(t.scene);t.reflect.dispose();
+ stage=worldView;cam=travelCamera;clean(t.scene);t.reflect?.dispose();
  if(t.tour){
   G=land=null;
   if(location.hash==='#city')history.replaceState(null,'',location.href.split('#')[0]);

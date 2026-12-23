@@ -200,7 +200,7 @@ function traveler(id,hero=true,tier=-1,regalia=false,mounted=false){
   }
  }else{
  let collar=id===2?'#a42115':mantle;
- for(let k=0;k<3;k++)tailor(b,[[1.386+k*.035,.151-k*.012,.137,0,.018],[1.42+k*.035,.142-k*.013,.13,0,.012],[1.454+k*.035,.102,.107]],[collar,k===2?brass:mantle],.052,36);
+ for(let k=0;k<3;k++)tailor(b,[[1.386+k*.024,.14-k*.012,.115,0,.008],[1.42+k*.024,.135-k*.013,.106,0,.007],[1.443+k*.024,.084,.083]],[collar,k===2?brass:mantle],.052,36);
  const head=new Batch();
  portraitHead(head,id,tier,skin,hair);
  const face=head.mesh();face.position.y=-.92;torso.add(face);
@@ -234,7 +234,7 @@ function traveler(id,hero=true,tier=-1,regalia=false,mounted=false){
  if(id===5&&(tier<0||tier>=5)){b.cyl(0,1.8,0,.081,.121,.261,ink,12);b.box(0,1.932,0,.252,.038,.304,brass);for(let i=-3;i<=3;i++)b.cyl(i*.035,1.832,.143,.005,.006,.173,brass,6)}
  }
  const stride={value:0};
- const body=b.mesh(surface('patina',{roughness:.68,fabric:regalia?"silk":"robe",stride}));body.position.y=-.92;
+ const body=b.mesh(surface(tier>=0?'garment':'patina',{roughness:.68,fabric:regalia?"silk":"robe",stride}));body.position.y=-.92;
  if(regalia)body.scale.set(.835,1,.825);
  torso.add(body);
  group.rig={legs,arms,torso,stride};

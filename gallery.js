@@ -1,7 +1,7 @@
 'use strict';
 let heroGallery=null;
 // The roster and turnaround use the same source images as the in-game faces.
-function openHeroGallery(first=2,initialMode='model'){
+function openHeroGallery(first=2,initialMode='stand'){
  if(heroGallery)return;
  heldKeys.clear();drag=null;
  const page=document.createElement('dialog');
@@ -9,7 +9,7 @@ function openHeroGallery(first=2,initialMode='model'){
  page.setAttribute('aria-label','英雄图鉴');
  page.innerHTML=`
  <header><h2>英雄图鉴</h2>
-  <div class="gallerySwitch"><button data-mode="model">立体模型</button><button data-mode="tripo">Tripo 试作</button><button data-mode="ride">骑乘</button><button data-mode="art">原画三视图</button></div>
+  <div class="gallerySwitch"><button data-mode="stand">站姿</button><button data-mode="ride">骑乘</button><button data-mode="art">原画三视图</button></div>
   <button class="galleryBack">‹　返回</button></header>
  <div class="galleryRoom">
   <div class="galleryStage"><div class="galleryHalo"></div></div>
@@ -55,13 +55,14 @@ function openHeroGallery(first=2,initialMode='model'){
   const head=1.614-.16*clamp((span-.43)/.62,0,1);
   const full=clamp((span-1.05)/1.19,0,1);
   const crest=(current===4 ? .138 : current===5 ? .045 : 0)*clamp((span-.56)/.49,0,1);
-  const focusY=cycle?2.31-.985*clamp((span-.65)/2.85,0,1):head+(crest+(mode==='tripo'?.05:0))*(1-full)-.435*full;
+  const focusY=cycle?2.31-.985*clamp((span-.65)/2.85,0,1):head+(crest+.05)*(1-full)-.435*full;
   stageBox.classList.toggle('whole',span>1.94);
   const d=span/(2*Math.tan(lens.fov*PI/360)*Math.min(1,lens.aspect/.86));
   const aim=vec(0,focusY,0);
   if(horseClose&&cycle){
    const {neck,torso}=model.rig;
-   aim.set(0,.45,.49).applyQuaternion(neck.quaternion).add(neck.position)
+   const [y,z]=ridingRoster[current].focus;
+   aim.set(0,y-1.42,z-.55).applyQuaternion(neck.quaternion).add(neck.position)
        .applyQuaternion(torso.quaternion).add(torso.position)
   }
   lens.position.set(d*sin(yaw)*cos(pitch),d*sin(pitch),d*cos(yaw)*cos(pitch)).add(aim);
@@ -80,7 +81,7 @@ function openHeroGallery(first=2,initialMode='model'){
   if(mode==='ride'){
    if(name==='reset'){yaw=-1.04;pitch=.09}
    span=name==='face'?1.13:name==='bust'?1.95:3.56;
-   if(horseClose){yaw=-.95;pitch=.075;span=1.17}
+   if(horseClose){yaw=-.95;pitch=.075;span=current===1?1.62:1.28}
   }
   refresh()
  }
@@ -99,23 +100,13 @@ function openHeroGallery(first=2,initialMode='model'){
   strip.style.setProperty('--ratio',1536/height);
   art.scrollTop=0
  }
- const trial=find('[data-mode="tripo"]'),notice=find('.galleryNotice');
- const ride=find('[data-mode="ride"]'),playButton=find('.ridePlay');
- let lu=null,loading=false;
- function releaseHorse(){
-  if(!cycle)return;
-  lu.removeFromParent();lu.position.set(0,0,0);
-  lu.traverse(o=>{
-   if(o.isSkinnedMesh){o.skeleton.pose();o.morphTargetInfluences.fill(0)}
-  });
-  scene.remove(model);clean(model);model=null;cycle=null;lastTime=0
- }
- function mount(){
-  const horse=mountedHero(2,lu,true);
-  cycle=gallopCycle(horse,d=>vec(0,0,d),()=>0,()=>0,[0,100]);
-  elapsed=0;lastTime=0;
-  cycle.sample(0,0);
-  return horse
+ const notice=find('.galleryNotice'),playButton=find('.ridePlay');
+ let generation=0;
+ function releaseModel(){
+  generation++;
+  if(model){scene.remove(model);clean(model);model=null}
+  cycle=null;lastTime=0;elapsed=0;
+  playButton.hidden=find('[data-frame="horse"]').hidden=true
  }
  function setPlaying(on){
   playing=on;lastTime=0;
@@ -124,52 +115,44 @@ function openHeroGallery(first=2,initialMode='model'){
  }
  playButton.onclick=()=>setPlaying(!playing);
 
- function prepareLu(){
-  if(loading)return;
-  loading=true;
-  loadLuModel().then(root=>{
-   if(!page.open){disposeLuModel(root);return}
-   lu=root;
-   if(mode==='tripo'||mode==='ride')select(current)
-  }).catch(err=>{
-   console.error('Lu Jinghong preview',err);
-   if(page.open&&(mode==='tripo'||mode==='ride'))notice.textContent='试作模型加载失败，请切换至立体模型'
-  }).finally(()=>loading=false)
- }
- function select(i){
+ async function select(i){
+  releaseModel();
+  const request=generation;
   current=(i+names.length)%names.length;
-  ride.hidden=trial.hidden=current!==2;
-  if(trial.hidden&&(mode==='tripo'||mode==='ride')){mode='model';preset('reset')}
-  if(mode!=='ride')releaseHorse();
-  find('[data-frame="horse"]').hidden=playButton.hidden=mode!=='ride'||!lu;
   modes.forEach(m=>m.setAttribute('aria-pressed',m.dataset.mode===mode));
-  notice.textContent='';
   cards.forEach((c,j)=>c.setAttribute('aria-pressed',j===current));
-  const [sect,city]=factions[current];
-  find('.galleryLegend').innerHTML=`<div>${badge(current)} ${sect}</div><h3>${names[current]}</h3><p>${city}</p>`;
+  const [sect,city]=factions[current],mounted=mode==='ride';
+  const label=mounted?ridingRoster[current].name:city;
+  find('.galleryLegend').innerHTML=`<div>${badge(current)} ${sect}</div><h3>${names[current]}</h3><p>${label}</p>`;
+  notice.textContent='';
   if(mode==='art'){setArt();return}
-  if(cycle){refresh();return}
-  const preview=mode==='tripo'||mode==='ride';
-  if(model&&(preview?model!==lu:model===lu||model.userData.heroIndex!==current)){
-   scene.remove(model);
-   if(model!==lu)clean(model);
-   model=null
+  if(horseClose)preset('horse');
+  refresh();
+  notice.textContent=mounted?'正在载入'+label+'…':'正在载入'+names[current]+'…';
+  const jobs=[loadRider(current)];
+  if(mounted)jobs.push(loadMount(current));
+  const result=await Promise.allSettled(jobs);
+  const failure=result.find(r=>r.status==='rejected');
+  if(request!==generation||failure){
+   for(const r of result)if(r.status==='fulfilled')disposeHeroModel(r.value);
+   if(request===generation){
+    console.error('Hero gallery',failure.reason);
+    notice.textContent='模型加载失败，请重新选择英雄'
+   }
+   return
   }
-  if(preview&&!lu){
-   notice.textContent='正在载入陆惊鸿试作模型…';
-   prepareLu()
-  }else if(!model){
-   model=mode==='ride'?mount():preview?lu:traveler(current,true,-1,true);
-   model.userData.heroIndex=current;
-   scene.add(model)
+  notice.textContent='';
+  model=result[0].value;
+  if(mounted){
+   model=mountedHero(current,model,result[1].value);
+   cycle=gallopCycle(model,d=>vec(0,0,d),()=>0,()=>0,[0,100]);
+   cycle.sample(0,0);
+   playButton.hidden=find('[data-frame="horse"]').hidden=false
   }
-  refresh()
+  scene.add(model);refresh()
  }
  function switchMode(next){
-  const reset=(mode==='ride')!==(next==='ride');
-  if(next==='ride'&&mode!=='ride'&&model===lu){scene.remove(lu);model=null}
-  mode=next;
-  if(reset)preset('reset');
+  if(mode!==next){mode=next;preset('reset')}
   page.classList.toggle('artMode',mode==='art');
   art.hidden=mode!=='art';
   select(current)
@@ -182,10 +165,9 @@ function openHeroGallery(first=2,initialMode='model'){
     canvas.onlostpointercapture=canvas.ondblclick=canvas.onwheel=canvas.oncontextmenu=null;
    canvas.remove()
   }
-  releaseHorse();
-  if(lu){scene.remove(lu);disposeLuModel(lu)}
+  releaseModel();
   clean(scene);page.close();page.remove();heroGallery=null;
-  if(['#heroes','#tripo','#ride','#steed'].includes(location.hash))history.replaceState(null,'',location.href.split('#')[0])
+  if(['#heroes','#tripo','#ride','#steed','#tripo-horse'].includes(location.hash))history.replaceState(null,'',location.href.split('#')[0])
  }
  const observer=new ResizeObserver(refresh);
  heroGallery={key(e){
@@ -206,7 +188,7 @@ function openHeroGallery(first=2,initialMode='model'){
  observer.observe(stageBox);
  // Share the existing unit preview context. The campaign canvas stays untouched.
  try{view=modelRenderer??=new T.WebGLRenderer({antialias:true,alpha:true})}
- catch{modes[0].disabled=trial.disabled=ride.disabled=true;mode='art'}
+ catch{modes[0].disabled=modes[1].disabled=true;mode='art'}
  if(view){
   view.setPixelRatio(Math.min(devicePixelRatio*1.32,2));
   const canvas=view.domElement;

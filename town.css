@@ -18,11 +18,12 @@
 .townTools{position:absolute;top:85px;left:22px;gap:7px}
 .townTools button{font-size:15px;padding:7px 13px}
 #hud .cityBase{bottom:19px;pointer-events:none;padding:0 22px;text-shadow:0 2px 3px #000}
-.cityKeys,.citySummary{font:16px var(--kai);color:#ffedc8;background:linear-gradient(90deg,#071c20bd,#071c2090);padding:8px 15px;border-left:2px solid var(--rim)}
-.cityTasks{pointer-events:auto;position:absolute;left:50%;bottom:0;transform:translateX(-50%);box-shadow:0 0 0 3px #0a1919ad,0 0 0 4px #cba5639a,0 6px 15px #0007}
-.cityTasks button{font-size:22px;letter-spacing:.18em;padding:11px 31px}
-.cityTasks button+button{border-left:0}
-.cityTasks button.chosen,.townTools button:hover,.cityTasks button:hover,.cityExit:hover{background:#8a422a;color:#ffe1a2}
+.citySummary{font:16px var(--kai);color:#ffedc8;background:linear-gradient(90deg,#071c20bd,#071c2090);padding:8px 15px;border-left:2px solid var(--rim)}
+.cityTasks{pointer-events:auto;margin-left:auto;gap:7px}
+.cityTasks button{position:relative;display:grid;place-items:center;width:52px;height:52px;padding:0;border-radius:6px;background:linear-gradient(#21403ef7,#0a2124fa);box-shadow:inset 0 0 0 3px #142729,inset 0 0 0 4px #cba56352,0 3px 10px #0007}
+.cityTasks svg{width:62%;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.65}
+.cityTasks button:is(:hover,:focus-visible)::after{content:attr(aria-label);position:absolute;bottom:calc(100% + 7px);pointer-events:none;padding:4px 10px;font-size:15px;background:#112625f5;border:1px solid var(--rim);color:var(--gild);box-shadow:0 2px 8px #0006}
+.cityTasks button[aria-pressed=true],.townTools button:hover,.cityTasks button:hover,.cityExit:hover{background:#8a422a;color:#ffe1a2}
 .placePin{pointer-events:none;position:absolute;left:0;top:0;line-height:1.17;padding:6px 14px 6px 10px;letter-spacing:.065em;background:linear-gradient(#1a3030ed,#101e20f2);white-space:nowrap;box-shadow:0 0 0 2px #162322da,0 4px 9px #0008,inset 0 0 0 2px #b7884429;border:1px solid #d7b87d;color:#ffe6b1}
 .placePin:after{position:absolute;content:'';top:100%;left:50%;border:5px solid transparent;border-top-color:#e4bd7c}
 #townSheet{position:absolute;right:17px;top:87px;bottom:81px;display:flex;flex-direction:column;width:clamp(332px,27vw,419px);padding:17px;box-shadow:0 0 0 2px #132322ce,0 9px 27px #07130a7d}
@@ -43,7 +44,7 @@
 .townCost span.short{color:#fa7652}
 .townCost svg{width:21px;height:21px}
 #townSheet article>.hireControls{justify-content:flex-end;margin-top:6px}
-@media(max-width:1080px){.cityKeys{display:none}.cityTitle{gap:5px}.cityTop{padding:0 10px}.cityTop .wallet{gap:8px}.cityTop .good{font-size:15px}.cityTop .good svg{width:21px}.cityTourNav{gap:1px}.cityTourNav button{padding:7px 9px}.cityTasks button{padding:9px 20px}.cityTasks{left:39%}.placePin{font-size:15px}}
-@media(max-width:930px),(max-height:650px){.citySummary,.cityTop .good small{display:none}.cityTasks{left:50%}.cityTop{height:54px}.townTools{top:67px;left:12px}.cityBase{bottom:12px}.cityTasks button{font-size:18px}#townSheet{top:68px;bottom:74px;padding:11px 13px}.cityExit{font-size:14px;padding:7px}.cityTop .good{gap:3px}.cityTitle .flag{display:none}}
+@media(max-width:1080px){.cityTitle{gap:5px}.cityTop{padding:0 10px}.cityTop .wallet{gap:8px}.cityTop .good{font-size:15px}.cityTop .good svg{width:21px}.cityTourNav{gap:1px}.cityTourNav button{padding:7px 9px}.placePin{font-size:15px}}
+@media(max-width:930px),(max-height:650px){.citySummary,.cityTop .good small{display:none}.cityTop{height:54px}.townTools{top:67px;left:12px}#hud .cityBase{bottom:12px;padding:0 13px}.cityTasks button{width:46px;height:46px}#townSheet{top:68px;bottom:74px;padding:11px 13px}.cityExit{font-size:14px;padding:7px}.cityTop .good{gap:3px}.cityTitle .flag{display:none}}
 @media(max-width:750px){#townSheet{width:auto;left:11px;right:11px;top:auto;bottom:74px;height:min(53vh,400px)}.cityTourNav{position:absolute;top:54px;background:#16312eef;width:100%;left:0;justify-content:center}.cityTourNav button{padding:7px;font-size:15px}.cityTop:has(.cityTourNav)+.townTools{top:96px}.cityTitle{font-size:17px}.cityTop .good svg{width:15px}.cityTop .good{font-size:12px}.cityTop .wallet{gap:4px}.placePin{font-size:13px;padding:4px 6px}.placePin em{display:none}}
-@media(max-width:560px){.cityTop .wallet{position:absolute;left:0;right:0;top:54px;background:#122625eb;gap:15px}.townTools{top:90px}.cityTasks button{font-size:18px;padding:8px 15px}}
+@media(max-width:560px){.cityTop .wallet{position:absolute;left:0;right:0;top:54px;background:#122625eb;gap:15px}.townTools{top:90px}}

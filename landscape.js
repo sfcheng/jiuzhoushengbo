@@ -5,6 +5,7 @@ const survey = surveyImages.map((uri,i)=>{
  t.userData.shared=true;t.anisotropy=4;t.colorSpace=i===1||i===4?T.NoColorSpace:T.SRGBColorSpace;return t
 });
 const foregroundLimit={value:0},breeze={value:0};
+const movingShade={value:new T.Vector4(1000,1000,0,1)};
 const meadowMaterials = {tGrass:survey[0],tNormal:survey[1],tEarth:survey[2],tRocks:survey[3],tCliffN:survey[4]};
 const worldFragment=`
  varying vec3 areaPos;
@@ -51,6 +52,9 @@ function surface(mode,config={}){
   }
   let albedo,normal='';
   if(mode==='ground'){
+   program.uniforms.movingShade=movingShade;
+   program.vertexShader='attribute vec4 province; varying vec4 localSoil;\n'+program.vertexShader.replace('areaPos=position;','localSoil=province;areaPos=position;');
+   f='varying vec4 localSoil;uniform vec4 movingShade;\n'+f;
    albedo=`
     vec2 st=areaPos.xz;
     vec2 surfUV=st*.242;
@@ -62,14 +66,34 @@ function surface(mode,config={}){
     float road=smoothstep(.22,.68,painted.r+offset*.83+(m-.16)*.42);
     float gravel=clamp(luma(texture2D(tEarth,st*.265).rgb)*6.9,.15,2.5);
     float shore=1.-smoothstep(.01,.83,distanceBank+offset*.71);
+    float coast=smoothstep(${(land.R+5).toFixed(1)},${(land.R+11).toFixed(1)},length(st));
+    shore=max(shore,coast*(1.-smoothstep(.12,.39,areaPos.y+offset*.23)));
     float hue=groundNoise(st*.21)*.45+damp*.42+specks*.13;
     vec3 low=${land.map===2?'vec3(.23,.14,.065)':[8,11].includes(land.map)?'vec3(.145,.202,.213)':'vec3(.037,.064,.035)'};
     vec3 high=${land.map===2?'vec3(.50,.35,.19)':[8,11].includes(land.map)?'vec3(.72,.805,.86)':'vec3(.29,.318,.091)'};
+    float weight=smoothstep(.025,.96,localSoil.a+.32*(damp-.5));
+    low=mix(low,localSoil.rgb*.147,weight);
+    high=mix(high,localSoil.rgb,weight);
     vec3 sod=mix(low,high,smoothstep(.21,.88,hue))*(.32+5.6*m)*(.65+.47*specks);
     sod=mix(sod,vec3(.175,.15,.106)*gravel,smoothstep(.39,.86,gravel)*.18+shore*.76);
+    float steep=1.-abs(normalize(cross(dFdx(areaPos),dFdy(areaPos))).y);
+    vec2 ledgeUV=vec2(st.x*.37-st.y*.29,areaPos.y*.56+.08*st.y);
+    vec3 ledge=texture2D(tRocks,ledgeUV).rgb;
+    sod=mix(sod,vec3(.28,.31,.285)*(.21+4.9*luma(ledge)),smoothstep(.085,.19,steep+offset*.086));
     float rut=smoothstep(.48,.76,painted.r)-smoothstep(.79,.99,painted.r);
     vec3 pathColor=vec3(.41,.277,.143)*(.38+gravel*.68+offset)*(.85+painted.r*.19-rut*.20);
     diffuseColor.rgb=mix(sod,pathColor,road)*(.37+.63*painted.g)*mix(.28,1.,smoothstep(-.2,.23,distanceBank));
+    // Contact and cast shadows of the moving mount. The landscape shadow atlas stays cached.
+    vec2 foot=st-movingShade.xy;
+    if(dot(foot,foot)<4.){
+     mat2 turn=mat2(movingShade.w,movingShade.z,-movingShade.z,movingShade.w);
+     vec2 body=turn*foot;
+     vec2 offsetShadow=turn*(foot-vec2(.42,-.25));
+     float contact=1.-smoothstep(.1,1.,length(body*vec2(3.6,1.65)));
+     float mount=1.-smoothstep(.64,1.,length(offsetShadow*vec2(3.15,1.76)));
+     float rider=1.-smoothstep(.1,.31,length(foot-vec2(.78,-.46)));
+     diffuseColor.rgb*=1.-max(contact*.48,max(mount,rider)*.42);
+    }
    `;
    normal=`vec3 groundNormal=texture2D(tNormal,surfUV).xyz-.5;
     normal=normalize(normal+mat3(viewMatrix)*vec3(groundNormal.x,0.,-groundNormal.y)*mix(.84,.32,road));`;
@@ -85,6 +109,8 @@ function surface(mode,config={}){
    `;
    normal=`vec3 gin=texture2D(tNormal,uvTown).xyz-.5;
     normal=normalize(normal+mat3(viewMatrix)*vec3(gin.x,0.,-gin.y)*.67);`;
+  }else if(mode==='garment'){
+   albedo='if(cutoffDist>0. && vViewPosition.z<cutoffDist) discard;';
   }else if(mode==='hide'){
    albedo=`
     vec2 strand=vec2(areaPos.x+.49*areaPos.z,areaPos.y+.36*areaPos.z);
@@ -160,7 +186,7 @@ function surface(mode,config={}){
  return mat
 }
 function cartography(){
- const doc=document.createElement('canvas'),d=doc.getContext('2d'),N=3072,S=N/96;
+ const doc=document.createElement('canvas'),d=doc.getContext('2d'),N=3072,S=N/((land.extent||48)*2);
  doc.width=doc.height=N;d.fillStyle='#00ff00';d.fillRect(0,0,N,N);d.translate(N/2,N/2);d.scale(S,S);
  d.lineCap=d.lineJoin='round';
  for(let [w,r] of [[1.37,14],[1.16,36],[.99,75],[.84,141],[.72,187],[.56,229],[.33,254]]){
@@ -169,7 +195,8 @@ function cartography(){
  }
  for(let n of land.cities){
   let p=land.pts[n];d.strokeStyle='rgb(253,255,0)';d.lineWidth=1.6;
-  d.beginPath();d.moveTo(p.x,p.z+1);d.lineTo(p.x,p.z+4.32);d.stroke();
+  d.beginPath();d.moveTo(p.x,p.z+1);d.lineTo(p.x,mapSites[n].z);d.stroke();
+  if(land.district)continue;
   for(let a of [-1,1]){
    d.lineWidth=.975;d.beginPath();d.moveTo(p.x,p.z+3.98);
    d.bezierCurveTo(p.x+2.9*a,p.z+3.24,p.x+2.77*a,p.z+2.4,p.x+3.094*a,p.z+.08);d.stroke()
@@ -184,11 +211,22 @@ function cartography(){
 }
 function meadows(){
  let {texture,shade}=cartography();
- let g=new T.PlaneGeometry(96,96,512,512);g.rotateX(-PI/2);
- let p=g.attributes.position,a=new Float32Array(p.count);
+ const span=(land.extent||48)*2;
+ // Stretch only distant cells. Keep the playable grid and cartography in register.
+ const extend=v=>v+Math.sign(v)*38*Math.max(0,(Math.abs(v)-land.R-8)/(span/2-land.R-8))**2;
+ let g=new T.PlaneGeometry(span,span,512,512);g.rotateX(-PI/2);
+ let p=g.attributes.position,a=new Float32Array(p.count),soil=new Float32Array(p.count*4);
  for(let i=0;i<p.count;i++){
-  let x=p.getX(i),z=p.getZ(i);p.setY(i,ground(x,z));a[i]=bank(x,z)
+  let x=extend(p.getX(i)),z=extend(p.getZ(i));
+  p.setXYZ(i,x,ground(x,z),z);a[i]=bank(x,z);
+  g.attributes.uv.setXY(i,.5+x/span,.5-z/span);
+  const c=provinceAt(x,z);
+  if(c){
+   const dye=c3(regions[c.id].soil);
+   dye.toArray(soil,i*4);soil[4*i+3]=c.strength
+  }
  }
+ g.setAttribute('province',new T.BufferAttribute(soil,4));
  g.setAttribute('banks',new T.BufferAttribute(a,1));g.computeVertexNormals();
  const field=new T.Mesh(g,surface('ground',{map:texture}));field.receiveShadow=true;stage.add(field);
  return {field,shade}
@@ -209,61 +247,62 @@ function outcrop(b,x,y,z,w,h,d,n=12,tilt=.14){
  }
  for(let k=1;k<n-1;k++)b.tri(last[0],last[k],last[k+1],c)
 }
-function rocksAndHills(b,clear,shade,forest){
- let cliffs=[];
- function peak(x,z,r,h){
-   land.obstacles.push({x,z,r:r*1.06+.13});
-   shade(x,z,r*1.45);
-   outcrop(b,x,-.36,z,r,h,r*.88,19,.24);
-   for(let k=0;k<10;k++){
-    let a=rand()*tau,d=(.25+rand()*.56)*r,X=x+cos(a)*d,Z=z+sin(a)*d;
-    let l=(1-d/r)*h*(.43+rand()*1.05),w=(.13+rand()*.38)*r;
-    outcrop(b,X,-.26,Z,w,l+.3,w*.84,13,.34);
-    if(k<4)forest(X,ground(X,Z),Z,.62+rand()*.8,0)
-   }
-   for(let k=0;k<9;k++){
-    let a=rand()*tau,w=r*(.09+rand()*.21);
-    outcrop(b,x+.86*r*cos(a),.09,z+.89*r*sin(a),w,w*(1+rand()*.65),w*.86,8)
-   }
+// Low, tilted slabs with chipped edges and a broad weathered upper surface.
+// Generate a single connected crown instead of stacking miniature peaks.
+function meadowStone(b,x,z,r,aspect){
+ const y=ground(x,z),angle=rand()*tau,skew=rand()*.31-.155;
+ const h=r*aspect,depth=.52+rand()*.3;
+ const edges=Array.from({length:11},(_,i)=>{
+  const a=tau*(i+rand()*.31)/11,l=.8+rand()*.21;
+  return [cos(a)*l,sin(a)*l*depth,rand()*.16]
+ });
+ const tint=choose(['#b8b8ad','#b3aaa1','#9ea8a1','#ada598']);
+ let last;
+ for(const [width,level] of [[.72,-.66],[1,.12],[.86,.58],[.61,.81],[.17,.92]]){
+  const ring=edges.map(([u,v,chip])=>{
+   const dx=u*width+level*skew,dz=v*width;
+   return [x+r*(dx*cos(angle)-dz*sin(angle)),y+h*(level+width*(.21*u-.14*v-chip)),z+r*(dx*sin(angle)+dz*cos(angle))]
+  });
+  if(last)ring.forEach((p,i)=>{
+   const j=(i+1)%ring.length;
+   b.quad(last[i],p,ring[j],last[j],tint,.76+level*.28+edges[i][2]*.37)
+  });
+  last=ring
  }
- for(let j=0;j<475;j++){
-  let x=rand()*78-39,z=rand()*78-39,r=1.3+rand()*3.28;
-  if(!clear({x,z},r)||cliffs.some(q=>dist(q,{x,z})<.72*(q.r+r)))continue;
-  let far=Math.hypot(x,z)>land.R+9;
-  if(!far&&r>3.3)continue;
-  if(Math.hypot(x,z)>land.R-1&&Math.abs(z)>land.R+3&&x< -3&&x> -15&&z<land.R+11)continue;
-  cliffs.push({x,z,r});peak(x,z,r,r*(far?1.75+rand()*1.92:.75+rand()*.78))
- }
- for(let i=0;i<73;i++){
-  let a=i*tau/73,r=40+rand()*7,h=4+rand()*7+5.5*sin(5*a)**2;
-  let x=sin(a)*r,z=cos(a)*r;
-  outcrop(b,x,-1,z,5+rand()*3,h,4+rand()*3,19,.22);
-  for(let j=0;j<6;j++){
-   let s=rand()*tau,r=rand()*3.51,X=x+cos(s)*r,Z=z+sin(s)*r;
-   outcrop(b,X,-1,Z,1.53+rand()*1.64,h*(.51+rand()*.635),1.41+rand()*1.45,12,.24)
-  }
- }
- for(let i=0;i<6;i++){
-  let start=land.pts[land.cities[i]];
-  for(let side of [-1,1]){
-   let x=start.x+4.3*side,z=start.z-5.4;
-   if(clear({x,z},1.48))peak(x,z,1.65,3.65)
+ for(let k=1;k<last.length-1;k++)b.tri(last[0],last[k+1],last[k],tint,1.06)
+}
+function scatteredStones(b,clear,shade){
+ const limit=land.R+5;
+ for(let j=0;j<limit*2;j++){
+  const a=tau*rand(),l=limit*Math.sqrt(rand()),x=cos(a)*l,z=sin(a)*l,r=.38+.54*rand();
+  if(!clear({x,z},r+.26)||provinceAt(x,z)?.strength>.42)continue;
+  land.obstacles.push({x,z,r});shade(x,z,r*1.52);
+  meadowStone(b,x,z,r,.46+rand()*.34);
+  for(let k=0;k<3;k++){
+   const q=a+k*.94,d=r*(.75+.24*rand());
+   meadowStone(b,x+d*cos(q),z+d*sin(q),r*(.14+.24*rand()),.49)
   }
  }
 }
 let stream;
 function riverSurface(){
- const g=new T.PlaneGeometry(2.35,94,24,440);g.rotateX(-PI/2);
- let p=g.attributes.position;
- for(let i=0;i<p.count;i++){let z=p.getZ(i);p.setXYZ(i,river(z)+p.getX(i)*riverWidth(z),.135,z)}
+ // The river flows into the same water surface as the coastal inlets.
+ const g=new T.PlaneGeometry(560,560,1,1400);g.rotateX(-PI/2);g.translate(0,.135,0);
+ const p=g.attributes.position;
+ for(let i=0;i<p.count;i++){
+  const z=p.getZ(i);
+  g.attributes.uv.setXY(i,river(z),riverWidth(z))
+ }
  g.computeBoundingSphere();
  const mirror=new T.WebGLRenderTarget(768,512,{type:renderer.extensions.has('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType});
- const uniforms={flow:{value:0},mirror:{value:mirror.texture},res:{value:new T.Vector2()},rockN:{value:survey[4]}};
+ const uniforms={flow:{value:0},mirror:{value:mirror.texture},rockN:{value:survey[4]},
+  haze:{value:new T.Vector2()},hazeColor:{value:stage.fog.color},reflectVP:{value:new T.Matrix4()}};
  const mat=new T.ShaderMaterial({
-  uniforms,vertexShader:`varying vec2 flowUV;varying vec3 pt;
-   void main(){flowUV=uv;pt=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-  fragmentShader:`varying vec2 flowUV;varying vec3 pt;
-  uniform sampler2D mirror,rockN;uniform float flow;uniform vec2 res;
+  uniforms,vertexShader:`varying vec3 pt;varying vec2 channel;
+   void main(){pt=position;channel=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader:`varying vec3 pt;varying vec2 channel;
+  uniform vec2 haze;uniform vec3 hazeColor;uniform mat4 reflectVP;
+  uniform sampler2D mirror,rockN;uniform float flow;
   void main(){
    vec2 st=pt.xz;
    float t=flow*.058;
@@ -271,10 +310,12 @@ function riverSurface(){
    vec2 b=texture2D(rockN,st*vec2(.24,.47)+vec2(-t*.33,-t*1.32)).xy-.5;
    vec2 swell=vec2(sin(st.x*12.+st.y*5.+t*7.),cos(st.y*16.+st.x*5.-t*19.))*.066;
    vec2 n=a+b*.58+swell;
-   float bankDist=abs(flowUV.x-.5)*2.35;
+   float estuary=smoothstep(${(land.R+5).toFixed(1)},${(land.R+14).toFixed(1)},length(st));
+   float bankDist=min(1.14,abs(st.x-channel.x)/channel.y)*(1.-estuary);
    float shallow=smoothstep(.47,1.,bankDist+n.y*.21);
-   vec2 rUV=gl_FragCoord.xy/res;
-   vec3 refl=texture2D(mirror,vec2(1.-rUV.x,rUV.y)+n*vec2(.027,.046)).rgb;
+   vec4 reflection=reflectVP*vec4(pt,1.);
+   vec2 rUV=reflection.xy/reflection.w*.5+.5;
+   vec3 refl=texture2D(mirror,rUV+n*vec2(.027,.046)).rgb;
    vec3 N=normalize(vec3(n.x*.74,1.,n.y*.78));
    vec3 V=normalize(cameraPosition-pt);
    vec3 H=normalize(V+normalize(vec3(-.58,.89,-.63)));
@@ -283,7 +324,8 @@ function riverSurface(){
    col=mix(col,clamp(refl,0.,1.),.164+.579*fres);
    col+=vec3(.56,.71,.64)*smoothstep(.74,1.1,bankDist+abs(n.x)*.54)*(.24+abs(a.y));
    col+=vec3(1.,.88,.62)*pow(max(0.,dot(H,N)),108.)*1.7;
-   gl_FragColor=vec4(col,1.);
+   col=mix(col,vec3(.084,.23,.24)+n.x*.037,estuary*.5);
+   gl_FragColor=vec4(mix(col,hazeColor,smoothstep(haze.x,haze.y,1./gl_FragCoord.w)),1.);
    #include <colorspace_fragment>
   }`
  });
@@ -294,11 +336,15 @@ function updateWater(ms){
  let {plane,uniforms,mirror,eye}=stream;
  breeze.value=ms*.001;
  foregroundLimit.value=portraitView||pitch<.33&&span<7?Math.max(.02,cam.position.distanceTo(vec(focus.x,lookY,focus.z))-.85):0;
- uniforms.flow.value=ms*.001;renderer.getDrawingBufferSize(uniforms.res.value);
+ uniforms.flow.value=ms*.001;
+ uniforms.haze.value.set(stage.fog.near,stage.fog.far);
  let id=[focus.x,focus.z,yaw,pitch,lookY,span,innerWidth,innerHeight].join('-');
- if(stream.last===id)return;
- stream.last=id;
+ if(stream.last===id||motion.length&&ms-stream.reflected<80)return;
+ stream.last=id;stream.reflected=ms;
+ meadowDetail(cam);
  eye.copy(cam);eye.position.y=.27-cam.position.y;eye.up.set(0,-1,0);eye.lookAt(focus.x,.27-lookY,focus.z);
+ eye.layers.set(0);eye.updateMatrixWorld();
+ uniforms.reflectVP.value.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse);
  plane.visible=false;field.visible=false;pathGroup.visible=false;
  renderer.setRenderTarget(mirror);
  renderer.render(stage,eye);

@@ -1,0 +1,2 @@
+assets/**/tripo.glb filter=lfs diff=lfs merge=lfs -text
+九州神魔录.html filter=lfs diff=lfs merge=lfs -text

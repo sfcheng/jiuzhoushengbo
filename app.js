@@ -37,22 +37,23 @@ function sound(){
 }
 const soundBtn=()=>btn(music?'♫':'♪','sound()','round sound',false,'开关音律');
 function toast(s){clearTimeout(toastTimer);let o=get('toast');o.textContent=s;o.classList.add('show');toastTimer=setTimeout(()=>o.classList.remove('show'),2200)}
-function panel(title,html,sz='',close=true){
- over.hidden=false;over.innerHTML=`<section class="panel ${sz}"><div class="heading"><h2>${title}</h2>${close?btn('×','shut()','round',false,'返回'):''}</div>${html}</section>`;modal=close?'panel':'locked';if(html.includes('data-model'))miniatures()
+function panel(title,html,sz='',close=true,tools=''){
+ over.hidden=false;over.innerHTML=`<section class="panel ${sz}"><div class="heading"><h2>${title}</h2>${tools}${close?btn('×','shut()','round',false,'返回'):''}</div>${html}</section>`;modal=close?'panel':'locked';if(html.includes('data-model'))miniatures()
 }
-function shut(){over.hidden=true;modal='';over.innerHTML=''}
+function shut(){gameAudio.stopPreview();over.hidden=true;modal='';over.innerHTML=''}
 function save(){if(pending?.practice||townView?.tour)return;try{localStorage.setItem(slot,JSON.stringify(G))}catch{}}
 function loadGame(){try{return JSON.parse(localStorage.getItem(slot)||'null')}catch{return null}}
 function home(){
  document.body.classList.remove('panorama');
  shut();if(G&&!G.finished&&!busy&&!BT)save();screenPage='home';screenEl.hidden=false;hud.innerHTML=tags.innerHTML='';let data=loadGame();
- screenEl.innerHTML=`<div class="corner">${soundBtn()}${btn('？','help()','round')}</div>
+ screenEl.innerHTML=`<div class="corner">${gameAudio.button()}${soundBtn()}${btn('？','help()','round')}</div>
  <div class="intro"><div class="overline">六派争锋</div><h1>九州神魔录<span class="stamp">九<br>州</span></h1>
  <p>山河万里，一局定乾坤</p><div class="menu">
  ${data&&!data.finished?btn('继续征程','launch(true)','heroBtn',false,maps[data.map][0]+'　第'+data.day+'日'):''}
  ${btn('地图模式','selectMap()','heroBtn')}
  ${btn('英雄图鉴','openHeroGallery()','sub')}
  ${btn('六派兵谱','bestiary(2)','sub')}
+ ${btn('法术演示','openSpellShow()','sub')}
  ${btn('城景巡游','townTour()','sub',false,'查看六派建成后的城景，不影响存档')}</div></div>
  <div class="footnote">单人战局　·　自由视角 3D 地图</div>${Array.from({length:17},(_,i)=>`<i class="petal" style="left:${Math.random()*123}%;top:0;animation-delay:-${Math.random()*16}s;animation-duration:${11+i%6}s"></i>`).join('')}`
 }
@@ -71,24 +72,65 @@ function launch(resume=false){
  setTimeout(()=>{
  try{
  if(!renderer)init3();
- if(resume){G=loadGame();land=geography(G.map)}else startState(setup.map,setup.f,setup.hard);
+ if(resume){G=restoreProgress(restoreMovement(loadGame()));land=geography(G.map,G.version)}else startState(setup.map,setup.f,setup.hard);
  busy=false;BT=pending=actionTarget=null;motion=[];clearOrder();autoPlay=false;pausedRun=false;
- buildWorld();if(!resume)openVista();screenEl.hidden=true;screenPage='';refresh();save();ring(330,.9)
+ buildWorld();if(!resume)openVista();screenEl.hidden=true;screenPage='';refresh();offerSpecialty(save);ring(330,.9)
  }catch(e){console.error(e);screenEl.innerHTML='<div class="loading">浏览器未能创建 3D 场景</div>';panel('启动失败','请使用启用了硬件加速的 Chrome 或 Edge。'+e.message+controls(btn('返回','home()')),'narrow',false)}
  },70)
 }
-function help(){panel('行军要诀',`<div class="content"><h4>壹　先建城，再出发</h4><p>从下方「城池」建讲武堂，招募三阶前排。每派每日可造一项建筑。英雄迈出第一步后当天停止整军。</p>
- <h4>贰　沿路寻宝，攻打城池</h4><p>点一下目标看路线，再点同一目标就出发。改点别处可换目标。只拾取选作目标的物品，经过时会保留。直接点击宝物模型即可选中。骑马可穿过草地，过河请走桥。红色标记代表守军。步数用完可次日续行。左键拖动平移，滚轮缩放，右键单击取消路线。</p><h4>转动视角</h4><p>按住右键或 Shift 加左键拖动，左右环绕，上下调节俯仰。WASD 平移镜头，Q / E 转动，↑ ↓ 调节高度，空格回到英雄。按 F 切换随行视角，H 隐藏或显示界面。战场上也能旋转、平移和缩放，按 F 切到临阵视角，空格回看全阵。</p>
- <h4>叁　战场手动指挥</h4><p>战场共 12 列 10 行，双方各有两列布阵。近战移动 5 格，远程 3 格，飞行 7 格。地面队伍要绕开山石。下方头像依次显示本轮尚未行动的队伍。亮圈表示当前队伍。点青色格移动，红色敌队可攻击。远程被贴身时只能近战。每场可用一次英雄神通。十轮未分胜负由守方获胜。也可以直接自动结算。</p>
+function help(){panel('行军要诀',`<div class="content"><h4>壹　城内建设与整军</h4><p>从下方「城池」建讲武堂，招募三阶前排。每派每日可造一项建筑。行军前后都能建设，招募和调兵请在英雄出发前完成。点自己的英雄或坐骑查看属性和部队，悬停建筑查看名称。点击己方城内建筑可直接入城。点城门规划行军，再点一次出发。</p>
+ <h4>贰　沿路寻宝，攻打城池</h4><p>各派英雄每天有 ${dailySteps} 步，余步不累积。点一下目标看路线，再点同一目标就出发。改点别处可换目标。只拾取选作目标的物品，经过时会保留。直接点击宝物模型即可选中。骑马可穿过草地，过河请走桥。行军会绕开山野守军。点守军或红色「战」字预览进攻，再点一次确认。若守军堵住唯一通道，请另选目标或主动迎战。步数用完可次日续行。左键拖动平移，滚轮缩放，右键单击取消路线。</p><h4>经验值与升级</h4><p>红漆宝箱可选铜钱或经验值。竹简提供 500 经验值，战斗获胜按击杀敌兵的总生命值获得经验值。累计 1000 经验值升至 2 级，2000 升至 3 级，各选一次专长。此后每级所需经验值逐步增加，最高 15 级。每升一级，部队攻击和反击的伤害加成增加 2%。</p><h4>转动视角</h4><p>按住右键或 Shift 加左键拖动，左右环绕，上下调节俯仰。地图上按 E 结束回合，WASD 平移镜头，← → 转动，↑ ↓ 调节高度，空格回到英雄。按 F 切换随行视角，H 隐藏或显示界面。战场上也能旋转、平移和缩放，按 F 切到临阵视角，空格回看全阵。</p>
+ <h4>叁　战场手动指挥</h4><p>战场共 12 列 10 行，双方各有两列布阵。近战移动 5 格，远程 3 格，飞行 7 格。地面队伍要绕开山石。下方头像依次显示本轮尚未行动的队伍。按 W 等待可移至本轮队尾，每队每轮一次。按 D 防御，受到的攻击伤害降低 40%，持续至下次行动。按 S 跳过本次行动。战场平移可用鼠标左键拖动或 Shift 加 WASD。亮圈表示当前队伍。点青色格移动，红色敌队可攻击。远程被贴身时只能近战。每场可用一次英雄神通。十轮未分胜负由守方获胜。也可以直接自动结算。</p>
  <h4>肆　最后存续的一派胜利</h4><p>有任意城池就能延续。无城有英雄，从次日起算七天，夺城即清零。无城无英雄立即覆灭。五个对手也会互相攻城。</p></div>`)}
 function bestiary(i){
+ gameAudio.browse();
  let f=factions[i];panel('六派兵谱',`<div class="tab">${factions.map((v,j)=>btn(v[0],`bestiary(${j})`,i===j?'on':'')).join('')}</div>
  ${row(`<h3>${names[i]} · ${f[4]}</h3>${f[5]}`,screenEl.hidden?face(i,57):btn('本派试阵',`practice(${i})`,'primary',false,'满编试阵，不影响地图存档'))}
- ${f[8].map(([n,t,s],k)=>row(`${modelTag(i,k)}<h4>${grades[k]}阶　${n}　<small style="display:inline">${t}　体魄 ${hp[k]}　攻击 ${atk[k]}</small></h4><small>${s}</small>`,btn('查看 3D',`viewRank(${i},${k})`,'btn'))).join('')}`)
+ ${f[8].map(([n,t,s],k)=>row(`${modelTag(i,k)}<h4>${grades[k]}阶　${n}　<small style="display:inline">${t}　体魄 ${hp[k]}　攻击 ${atk[k]}</small></h4><small>${s}</small>`,btn('查看 3D',`viewRank(${i},${k})`,'btn'))).join('')}`,'',true,gameAudio.button())
 }
 function settings(){if(busy||BT)return;save();panel('行军手札',`<div class="content"><p>${maps[G.map][0]}　·　${kind(me())}　·　第 ${G.day} 日</p><small>行军与每日收兵后自动保存。当前进度已保存在本机浏览器中。</small></div>${controls(btn('行军要诀','help()')+btn('英雄图鉴','openHeroGallery(G.you)')+btn('六派兵谱','bestiary(G.you)')+btn('返回卷首','home()')+btn('继续征程','shut()','primary'))}`,'narrow')}
+function xpMeter(p,amount=0){
+ const r=xpReward(p,amount),min=levelXP[r.level-1],next=levelXP[r.level];
+ const progress=next?(r.xp-min)/(next-min):1;
+ const headline=r.up?'升至 '+r.level+' 级':names[p.id]+'　'+r.level+' 级';
+ return `<div class="xpMeter"><div><b>${headline}</b><span>经验值 ${r.xp}${next?' / '+next:' · 已满级'}</span></div>
+  <div class="xpTrack"><i style="width:${100*progress}%"></i></div>
+  <small>${next?'距 '+(r.level+1)+' 级还差 '+(next-r.xp)+' 经验值':'已达最高等级'}　·　部队伤害 +${levelDamage(r.xp)}%</small></div>`
+}
+function treasureChest(p,n){
+ const {gold,xp}=chestAt(n),after=xpReward(p,xp);
+ const preview=after.up?'升至 '+after.level+' 级':'升级还差 '+(levelXP[after.level]-after.xp);
+ choice={n,k:9};
+ panel('红漆宝箱',xpMeter(p)+`<p class="rewardHint">选择一份奖励</p>
+  <div class="rewards">
+   <button onclick="pick(0)">${icon(0)}<b>${gold} 铜钱</b><small>可用铜钱增至 ${p.res[0]+gold}</small></button>
+   <button onclick="pick(1)"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#efe3b4" stroke="#ba8a43" d="M6 4h19v20a4 4 0 0 1-4 4H5c5-4 4-8 4-19H3V7q0-3 3-3Z"/><path fill="#8f6630" d="M4 5h4v3H4zM6 24h16l-1 3H5z"/><path fill="none" stroke="#896537" stroke-width="1.4" d="M13 9h8m-8 4h8m-8 4h5"/><path fill="#b34c2c" d="M19 18h4v4h-4z"/></svg><b>${xp} 经验值</b><small>${preview}</small></button>
+  </div>`,'narrow',false)
+}
+const specialties=[
+ ['先锋','首次主动近战免受反击'],['护阵','首次受到的远射伤害减半'],
+ ['压阵','首轮全军伤害提高 15%'],['稳军','首轮全军承伤降低 15%']
+];
+function offerSpecialty(done){
+ const p=me();
+ if(!needsSpecialty(p))return done();
+ const k=p.skills.length*2;
+ panel('英雄升级',xpMeter(p)+`<p class="rewardHint">选择一项 ${skillLevels[k/2]} 级专长</p>
+  <div class="rewards">${specialties.slice(k,k+2).map(([name,desc])=>`<button><b>${name}</b><small>${desc}</small></button>`).join('')}</div>`,'narrow',false);
+ over.querySelectorAll('.rewards button').forEach((button,i)=>button.onclick=()=>{
+  p.skills.push(k+i);logBook(names[p.id]+'习得专长「'+specialties[k+i][0]+'」',p.id);
+  shut();offerSpecialty(done)
+ })
+}
 function army(){
- let p=me(),f=factions[p.id];panel(names[p.id]+' · 行军帐',row(`<h3>${kind(p)}　${f[4]}</h3><small>${f[5]}</small>`,face(p.id,55))+info(`阅历 ${p.xp}　·　${p.skills.map(i=>['先锋','护阵','压阵','稳军'][i]).join(' / ')||'累积 2 点阅历可选专长'}<br>法宝　${p.items.map(k=>loot[k]+' · '+relics[k-12]).join('，')||'尚未获得'}`)+p.army.map((n,k)=>n?row(`${modelTag(p.id,k)}<h4>${units(p.id,k)[0]} × ${n}　${units(p.id,k)[1]}</h4><small>${units(p.id,k)[2]}</small>`,'攻击 '+atk[k]+' · 生命 '+hp[k]):'').join('')+controls(btn('兵谱','bestiary(G.you)')+btn('招募','city(1)','primary')))
+ const p=me(),f=factions[p.id];
+ const skills=p.skills.map(i=>specialties[i][0]).join(' / ')||'升至 2 级可选专长';
+ const treasures=p.items.map(k=>loot[k]+' · '+relics[k-12]).join('，')||'尚未获得';
+ panel(names[p.id]+' · 行军帐',
+  row(`<h3>${kind(p)}　${f[4]}</h3><small>${f[5]}</small>`,face(p.id,55))+
+  xpMeter(p)+info('专长　'+skills+'<br>法宝　'+treasures)+
+  p.army.map((n,k)=>n?row(`${modelTag(p.id,k)}<h4>${units(p.id,k)[0]} × ${n}　${units(p.id,k)[1]}</h4><small>${units(p.id,k)[2]}</small>`,'攻击 '+atk[k]+' · 生命 '+hp[k]):'').join('')+
+  controls(btn('兵谱','bestiary(G.you)')+btn('招募','city(1)','primary')))
 }
 function report(){panel('九州战报',G.ps.map(p=>row(`<span style="color:${colors[p.id]}">${kind(p)} · ${names[p.id]}</span>　${p.id===G.you?'我方':''}`,p.out?'已覆灭':held(p)?held(p)+' 城　'+towns(p).map(c=>factions[c.origin][1]).join('、'):'无城 · 第 '+(p.lost+7)+' 日日落前须夺城')).join('')+'<div class="hr"></div>'+G.log.map(([d,t])=>`<p>第 ${d} 日　${t}</p>`).join(''))}
 
@@ -96,14 +138,14 @@ function refresh(){
  if(!G||BT)return;
  let p=me(),path=routeSel;
  syncWorld();showPath(path,actionTarget,actionPickup);
- hud.innerHTML=`<header class="top"><button class="brand" onclick="settings()">九州神魔录<i>战</i></button>${wallet()}${soundBtn()}${btn('？','help()','round')}${btn('☰','settings()','round',busy,'系统')}</header>
+ hud.innerHTML=`<header class="top"><button class="brand" onclick="settings()">九州神魔录<i>战</i></button>${wallet()}${gameAudio.button()}${soundBtn()}${btn('？','help()','round')}${btn('☰','settings()','round',busy,'系统')}</header>
  <div class="location">${badge(p.id)} ${maps[G.map][0]} <small>第 ${G.day} 日　·　尚存 ${G.ps.filter(o=>!o.out).length} 派</small></div>
  <div class="lens"><button onclick="inspectHero()" id="inspect">随行视角　F</button>${p.n>=0&&!busy?btn('英雄特写','heroPortrait()',''):''}<span>按住右键环绕 · 滚轮缩放</span></div>
  <div class="minimap"><canvas id="mini" width="360" height="360"></canvas>${btn('−','zoom(1.18)','round',false,'拉远')}${btn('＋','zoom(.84)','round',false,'拉近')}${btn('北','resetView()','round',false,'回到英雄')}${btn('⟳','yaw+=Math.PI/6;redraw=true','round',false,'转动视角')}</div>
  ${!held(p)?`<div class="crisis">无城　·　第 ${p.lost+7} 日日落前夺城</div>`:''}
- <div class="footbar">${btn(face(p.id)+`<div><h3>${names[p.id]}<small>${kind(p)}</small></h3><small>步数 ${p.mp}　·　兵力 ${total(p.army)}　·　城池 ${held(p)}</small><div class="pips">${Array.from({length:Math.max(6,p.mp)},(_,i)=>`<i class="${i<p.mp?'lit':''}"></i>`).join('')}</div></div>`,'homeCamera()','plate party',false,'回到英雄')}
+ <div class="footbar">${btn(face(p.id)+`<div><h3>${names[p.id]}<small>${kind(p)} · ${heroLevel(p.xp)} 级</small></h3><small>步数 ${p.mp}　·　兵力 ${total(p.army)}　·　城池 ${held(p)}</small><div class="pips">${Array.from({length:Math.max(dailySteps,p.mp)},(_,i)=>`<i class="${i<p.mp?'lit':''}"></i>`).join('')}</div></div>`,'homeCamera()','plate party',false,'回到英雄 · 经验值 '+p.xp)}
  <div class="nav plate">${['城池','部队','战报','全图','招募'].map((s,i)=>btn(glyph(i)+s,['city()','army()','report()','overview()','city(1)'][i],'',busy)).join('')}</div>
- ${btn(`${busy?'各派行动中':'结束回合'}<small>${busy?'请稍候':'第 '+G.day+' 日  ·  收兵'}</small>`,'endDay()','endday primary',busy)}
+ ${btn(`${busy?'各派行动中':'结束回合'}<small>${busy?'请稍候':'第 '+G.day+' 日  ·  收兵'}</small>`,'endDay()','endday primary',busy,'结束回合 (E)')}
  </div><div id="orders"></div>`;
  get('mini').onclick=e=>{let r=e.target.getBoundingClientRect(),d=2*(land.R+5);portraitView=false;focus.x=((e.clientX-r.left)/r.width-.5)*d;focus.z=((e.clientY-r.top)/r.height-.5)*d;redraw=true};
  makePins();showOrders();if(!busy&&!pending)save()
@@ -111,46 +153,68 @@ function refresh(){
 function showOrders(){
  let p=me(),steps=routeSel.length,box=get('orders');if(!box)return;
  let selected=actionTarget!=null&&!busy&&(steps||actionPickup&&p.n===actionTarget);
- let title=(n,pickup)=>pickup&&G.drops[n]!=null?loot[G.drops[n]]:G.drops[n]!=null&&!heroAt(n)?(G.guards[n]?'山野守军':'古道'):nodeName(n);
+ let title=(n,pickup)=>G.guards[n]?'山野守军':pickup&&G.drops[n]!=null?loot[G.drops[n]]:G.drops[n]!=null&&!heroAt(n)?'古道':nodeName(n);
  if(selected){
-  let repeat=steps&&!p.mp?'今日步数已用完':actionPickup?'再点目标拾取':'再点目标出发';
+  let repeat=steps&&!p.mp?'今日步数已用完':G.guards[actionTarget]?'再点守军迎战':actionPickup?'再点目标拾取':'再点目标出发';
   let when=!steps?'原地':steps+' 步'+(steps>p.mp?' · 需跨日':'');
   box.innerHTML=`<div class="tipbar go order"><div><b>${title(actionTarget,actionPickup)}</b>　${when}<small>${forecast(actionTarget)}</small></div><strong>${repeat}</strong></div>`
  }else{
-  let text=busy?'行军中…':!p.mp?'今日步数已用完，结束回合以恢复步数':G.goal!=null?btn('继续前往 '+title(G.goal,p.pickup)+'　›','selectNode(G.goal,me().pickup===true)',''):'点选目标查看路线　·　再点同一目标出发';
+  let text=busy?'行军中…':!p.mp?'今日步数已用完，结束回合以恢复步数':G.goal!=null?btn('继续前往 '+title(G.goal,p.pickup)+'　›','selectNode(G.goal,me().pickup===true,G.guardGoal===G.goal)',''):'点选目标查看路线　·　再点同一目标出发';
   box.innerHTML=`<div class="tipbar">${text}</div>`
  }
  for(let o of pins)o.div.classList.toggle('aimed',!!selected&&o.n===actionTarget&&!actionPickup);
  redraw=true
 }
+let mapCursor=null,mapHoverFrame=0;
+function hideMapLabel(){
+ mapCursor=null;
+ const tip=get('mapLabel');
+ if(tip){tip.hidden=true;viewport.style.cursor=''}
+}
+function hoverLandmark(){
+ mapHoverFrame=0;
+ if(!mapCursor||!mapMode||townView||BT||modal||busy||drag||entrance)return;
+ const tip=get('mapLabel');if(!tip)return;
+ const {x,y}=mapCursor;
+ const ray=pointerRay(x,y);
+ const hit=ray.intersectObjects(worldView.userData.landmarks,true).find(h=>h.object.isMesh);
+ tip.hidden=true;viewport.style.cursor='';
+ if(!hit)return;
+ let o=hit.object;while(o.userData.node==null)o=o.parent;
+ if(ray.intersectObjects(heroModels.filter(h=>h.visible),true)[0]?.distance<hit.distance)return;
+ const n=o.userData.node,c=cityAt(n),shrine=G.shrines[n],gate=hit.object.userData.gate;
+ const head=c?badge(c.id)+factions[c.origin][1]:shrine.owner<0?'灵山':badge(shrine.owner)+(shrine.type===1?'山驿':'灵脉');
+ const action=c?(gate?(me().n===n?'城门 · 已抵达':'城门 · 前往'):c.id===G.you?'进入城内':'驻军 '+total(c.army)+' 人'):'';
+ const p=project(o.position.x,o.position.y+o.userData.top+.14,o.position.z);
+ tip.innerHTML='<span class="title">'+head+(c?' <small>'+action+'</small>':'')+'</span>';
+ tip.hidden=false;
+ const w=tip.offsetWidth/2+5;
+ const top=p[1]<91?y-19:Math.min(y-14,p[1]);
+ tip.style.transform='translate('+Math.round(clamp(p[0],w,innerWidth-w))+'px,'+Math.round(top)+'px) translate(-50%,-100%)';
+ viewport.style.cursor='pointer'
+}
 function makePins(){
- tags.innerHTML='';pins=[];
- function pin(t,n,y,cls,title,p=null,click=null){
+ hideMapLabel();tags.innerHTML='<div class="pin" id="mapLabel" hidden></div>';pins=[];
+ function pin(t,n,y,cls,title,click=null){
   let div=document.createElement('button');div.className='pin '+cls;div.innerHTML=t+'<span class="hint">'+title+'</span>';div.onclick=()=>{if(!busy)click?click():selectNode(n,false)};div.setAttribute('aria-label',title);tags.appendChild(div);
-  pins.push({div,n,y,p,cls})
+  pins.push({div,n,y,cls})
  }
- for(let c of G.cities)pin(`<span class="title">${badge(c.id)} ${factions[c.origin][1]}</span>`,c.n,4.58,'city',kind(G.ps[c.id])+' · 驻军 '+total(c.army),null,c.id===G.you&&me().n===c.n?()=>city():null);
- for(let p of G.ps)if(p.n>=0)pin(face(p.id),p.n,1.58,p===me()?'self':'enemy',names[p.id]+' · '+total(p.army)+' 人',p,p===me()?()=>army():null);
- for(let n in G.shrines){let s=G.shrines[n];pin(`<span class="title">${s.owner<0?'灵山':badge(s.owner)+(s.type===1?'山驿':'灵脉')}</span>`,+n,3.09,'mountain',nodeName(+n))}
- for(let n in G.guards)if(!G.shrines[n])pin('<span class="threat">战</span>',+n,1.19,'guard',nodeName(+n));
+ for(let n in G.guards)pin('<span class="threat">战</span>',+n,1.19,'guard','山野守军 · '+total(G.guards[n].army)+' 人',()=>selectNode(+n,false,true));
  redraw=true
 }
 function placePins(){
- let taken=[];
+ hoverLandmark();
  let tip=hud.querySelector('.tipbar:not(.go)');if(tip)tip.hidden=span>60||portraitView;
  let label=get("inspect"),lensText=portraitView?"返回战略　F":"随行视角　F";if(label&&label.textContent!==lensText)label.textContent=lensText;
  for(let o of pins){
-  let v=o.p?heroModels[o.p.id].position:o.cls==='city'?land.pts[o.n]:o.cls==='guard'?lootModels['g'+o.n].position:mapSites[o.n],p=project(v.x,(o.p?v.y:height(v.x,v.z))+o.y,v.z),d=o.div;
-  if(o.p)p[1]-=Math.min(44,22+26*sin(pitch));
-  let w=(o.cls==='city'?68:o.cls==='mountain'?38:o.p?20:11);
-  let distance=Math.hypot(v.x-focus.x,v.z-focus.z);
-  let hide=!!entrance||portraitView||pitch<.235||span<6||distance>span*(pitch<.55?.52:1.02)||(pitch<.52&&distance>span*.34&&o.cls!=='city'&&o.cls!=='self')||(span>44&&(o.cls==='guard'))||p[0]<-50||p[0]>innerWidth+50||p[1]<50||p[1]>innerHeight+30||(!o.p&&o.n!==me().n&&taken.some(t=>Math.abs(t[0]-p[0])<t[2]+w&&Math.abs(t[1]-p[1])<28));
-  d.hidden=hide;
-  if(!hide){d.style.transform=`translate(${Math.round(p[0])}px,${Math.round(p[1])}px) translate(-50%,-50%)`;taken.push([...p,w])}
+  const v=lootModels['g'+o.n].position,p=project(v.x,v.y+o.y,v.z),d=o.div;
+  d.hidden=!!entrance||portraitView||pitch<.235||span<6||span>44||p[1]<50||Math.hypot(v.x-focus.x,v.z-focus.z)>span*(pitch<.52?.34:1);
+  if(!d.hidden)d.style.transform='translate('+Math.round(p[0])+'px,'+Math.round(p[1])+'px) translate(-50%,-50%)'
  }
  let m=get('mini');if(!m)return;let c=m.getContext('2d'),l=180/(land.R+5);
- c.setTransform(l,0,0,l,180,180);c.fillStyle='#203b34';c.fillRect(-35,-35,70,70);
- c.strokeStyle='#367c80';c.lineWidth=2.7;c.beginPath();for(let z=-35;z<36;z++)c.lineTo(river(z),z);c.stroke();
+ c.setTransform(l,0,0,l,180,180);c.fillStyle='#203b34';c.fillRect(-180/l,-180/l,360/l,360/l);
+ for(const a of G.cities)regionWash(c,land.pts[a.n],land.district||8,regions[a.origin].soil);
+ paintRiver(c,land);
  c.strokeStyle='#a1885c';c.lineWidth=.34;for(let a of land.links){c.beginPath();for(let n of a){let p=mapSites[n];c.lineTo(p.x,p.z)}c.stroke()}
  for(let a of G.cities){let p=land.pts[a.n];c.fillStyle=colors[a.id];c.fillRect(p.x-1.51,p.z-1.51,3.02,3.02)}
  for(let a of G.ps)if(a.n>=0){let p=mapSites[a.n];c.beginPath();c.arc(p.x,p.z,1,0,tau);c.fillStyle=colors[a.id];c.fill();if(a===me()){c.strokeStyle='white';c.lineWidth=.5;c.stroke()}}
@@ -159,7 +223,7 @@ function placePins(){
 function tiltCamera(a){pitch=clamp(pitch+a,-.085,PI/2-.018);redraw=true}
 function zoom(k){
  entrance=null;
- span=clamp(span*k,Math.min(2.12,innerWidth/innerHeight)*(portraitView?.236:.97),158);
+ span=clamp(span*k,Math.min(2.12,innerWidth/innerHeight)*(portraitView?.236:.97),Math.max(260,(land.R*2+11)*2.75));
  if(portraitView&&span>12){portraitView=false;pitch=Math.max(.43,pitch)}
  redraw=true
 }
@@ -169,8 +233,13 @@ function nodeName(n){
  let c=cityAt(n),p=heroAt(n);return c?factions[c.origin][1]:p?names[p.id]:G.shrines[n]?'灵山':G.drops[n]!=null?loot[G.drops[n]]:G.guards[n]?'山野守军':land.pts[n]?.grass?'草地':'古道'
 }
 function forecast(n){
- let e=enemy(me(),n);
- if(e)return '敌军 '+total(e.army)+' 人　'+(sumPower(e.army)>sumPower(me().army)?'劲敌':'可战')+(actionPickup?' · 胜后拾取':'');
+ const threat=routeThreat(me(),routeSel);
+ if(threat){
+  const {foe:e,step}=threat;
+  const who=e.q>=0?names[e.q]:e.guard?'山野守军':'驻城守军';
+  const opponent=n===e.n&&e.guard?'无英雄':(n===e.n?'':'第 '+step+' 步遇到 ')+who;
+  return opponent+' · '+total(e.army)+' 人　'+(sumPower(e.army)>sumPower(me().army)?'劲敌':'可战')+(n===e.n&&actionPickup?' · 胜后拾取':'')
+ }
  if(actionPickup)return '到达后拾取';
  if(cityAt(n))return cityAt(n).id===G.you?'我方城池':'空城可取';
  return '右键取消 · 途经物品保留'
@@ -178,15 +247,18 @@ function forecast(n){
 function clearOrder(){
  routeSel=[];actionTarget=null;actionPickup=false
 }
-function selectNode(n,pickup=G.drops[n]!=null){
+function selectNode(n,pickup=G.drops[n]!=null,attackGuard=false){
  if(busy||BT||modal)return;
  if(n===null){
-  clearOrder();G.goal=null;me().pickup=false;save()
+  clearOrder();G.goal=G.guardGoal=null;me().pickup=false;save()
+ }else if(G.guards[n]&&!attackGuard){
+  clearOrder();toast('此处有山野守军。请先点守军或「战」标记迎战。')
  }else{
-  pickup=!!pickup&&G.drops[n]!=null;
+  pickup=!G.guards[n]&&!!pickup&&G.drops[n]!=null;
   if(actionTarget===n&&actionPickup===pickup)return travel();
   clearOrder();let path=route(me(),n);
   if(path.length||pickup&&me().n===n){actionTarget=n;actionPickup=pickup;routeSel=path}
+  else if(me().n!==n)toast('没有可通行的路线。可另选目标，或先击败挡路的守军。')
  }
  showPath(routeSel,actionTarget,actionPickup);showOrders()
 }
@@ -194,7 +266,7 @@ function travel(){
  let p=me();if(busy||BT||modal||actionTarget==null)return;
  if(routeSel.length&&!p.mp)return toast('今日步数已用完');
  if(!routeSel.length&&!(actionPickup&&p.n===actionTarget))return;
- G.goal=actionTarget;p.pickup=actionPickup;busy=true;clearOrder();refresh();
+ G.goal=actionTarget;G.guardGoal=G.guards[G.goal]?G.goal:null;p.pickup=actionPickup;busy=true;clearOrder();refresh();
  if(p.n===G.goal&&arrived(p,p.n))return;
  run()
 }
@@ -204,16 +276,25 @@ function endDay(){
 }
 function run(){
  if(G.finished)return finish();
+ if(needsSpecialty(me()))return offerSpecialty(run);
+ let marchPlan,trail=[],marcher=null;
  while(G.turn<G.order.length){
   let p=active();
   if(p===me()&&(!p.mp||G.goal===null||G.goal===p.n)){stopPlayer();return}
   if(p.out||p.n<0||p.mp<1){G.turn++;continue}
   if(p!==me()&&(!p.moved||p.target===p.n||p.target==null))aiPlan(p);
-  let target=p===me()?G.goal:p.target,steps=route(p,target);
+  const target=p===me()?G.goal:p.target;
+  const steps=marchPlan?.hero===p&&marchPlan.to===target&&marchPlan.from===p.n?marchPlan.rest:route(p,target);
   if(!steps.length){if(p===me()){stopPlayer();return}G.turn++;continue}
   let n=steps[0],e=enemy(p,n);
-  if(e&&(e.f===G.you||p===me())){
-    pending=e;presentEncounter();return
+  if(e&&playerEncounter(e)){
+    if(e.guard&&G.guardGoal!==n){
+     G.goal=G.guardGoal=null;p.pickup=false;stopPlayer();toast('前方有山野守军，请主动选择守军迎战。');return
+    }
+    pending=e;
+    if(p===me())presentEncounter();
+    else showApproach(p,n,trail);
+    return
   }
   if(p===me()){
    const nodes=[];
@@ -229,6 +310,10 @@ function run(){
    });
    return
   }
+  // Reuse the rest of the route until a fight, new shortcut or change of goal.
+  if(marcher!==p||trail.at(-1)!==p.n){marcher=p;trail=[p.n]}
+  trail.push(n);if(trail.length>6)trail.shift();
+  marchPlan=e||G.shrines[n]?null:{hero:p,from:n,to:target,rest:steps.slice(1)};
   p.moved=true;p.mp--;
   if(e){resolve(e,simulate(combat(e)));if(G.finished)return finish();if(p.n<0)continue}
   else capture(p,n);
@@ -238,9 +323,7 @@ function run(){
  G.sunset=true;checkLife();G.sunset=false;if(G.finished)return finish();dawn();busy=false;refresh();ring(523,.9);toast('第 '+G.day+' 日　·　'+(G.log[0]?.[0]===G.day-1?G.log[0][1]:'援粮已至，行军步数恢复'))
 }
 function stopPlayer(){
- let p=me();busy=false;if(p.n===G.goal||p.n<0){G.goal=null;p.pickup=false}refresh();
- let lvl=p.skills.length;
- if(lvl<2&&p.xp>=[2,5][lvl])panel('阅历精进','选择一项英雄专长'+controls((lvl?['压阵 · 首轮增伤 15%','稳军 · 首轮减伤 15%']:['先锋 · 首次近战免反击','护阵 · 首次远射受伤减半']).map((t,i)=>btn(t,`me().skills.push(${i+lvl*2});shut();stopPlayer()`)).join('')),'narrow',false)
+ let p=me();busy=false;if(p.n===G.goal||p.n<0){G.goal=G.guardGoal=null;p.pickup=false}refresh()
 }
 function arrived(p,n){
  let s=G.shrines[n];
@@ -250,7 +333,8 @@ function arrived(p,n){
  }
  let k=claimDrop(p);if(k==null)return false;
  if(p===me()){
-  let opts=({9:['600 铜钱','1 点阅历'],10:['2 玄铁','2 灵石'],11:['售得 500 铜钱','两日后获得 4 名二阶兵']})[k];
+  if(k===9&&p.xp<levelXP.at(-1)){treasureChest(p,n);return true}
+  let opts=({10:['2 玄铁','2 灵石'],11:['售得 500 铜钱','两日后获得 4 名二阶兵']})[k];
   if(k>=12&&p.items.length===2&&!p.items.includes(k))opts=['替换'+loot[p.items[0]],'替换'+loot[p.items[1]],'出售'];
   if(opts){choice={n,k};panel(loot[k],(k>=12?relics[k-12]:'此处可取一物。')+controls(opts.map((t,i)=>btn(t,'pick('+i+')')).join('')),'narrow',false);return true}
   toast(take(p,k));ring(770);syncWorld();makePins()
@@ -264,26 +348,66 @@ function finish(){
 }
 function restart(){setup={map:G.map,f:G.you,hard:G.hard};home();chooseSide()}
 
-function presentEncounter(){
- get("toast").classList.remove("show");
- syncWorld();makePins();let e=pending,attack=e.p===G.you,id=attack?e.f:e.p,hero=attack?me().army:e.army,foes=attack?e.army:active().army;
- panel((attack?'出击 · ':'来袭 · ')+nodeName(e.n),`<div class="vs"><div>${face(G.you,88)}<h3>${names[G.you]}</h3><small>我方 · ${total(hero)} 人</small></div><b>战</b><div>${face(id,88)}<h3>${e.guard?'山野守军':factions[id][0]}</h3><small>敌方 · ${total(foes)} 人</small></div></div>${info('我方　'+mix(G.you,hero)+'<br>敌方　'+mix(id,foes))}`+controls((attack?btn('取消行军','cancelMarch()'):'')+btn('自动结算','quick()')+btn('手动布阵','beginFight()','primary')),'',false)
+// Replay only the incoming hero's last few real steps. The simulation has
+// already spent these steps, and the contested tile stays with the defender.
+function showApproach(p,n,trail){
+ const e=pending,m=heroModels[p.id];
+ e.view={focus:{...focus},yaw,span,pitch,portraitView};
+ entrance=null;portraitView=false;
+ syncWorld();makePins();
+ const target=anchor({n}),at=anchor(p);
+ focus={x:(target.x+at.x)*.5,z:(target.z+at.z)*.5};
+ yaw=-.38;pitch=.56;span=12;redraw=true;
+ m.rotation.y=Math.atan2(target.x-at.x,target.z-at.z);
+ const arrival=()=>setTimeout(()=>{if(pending===e)presentEncounter()},520);
+ if(trail.at(-1)!==p.n)trail=[p.n];
+ // Do not draw an overland chase through mountains for a shrine shortcut.
+ for(let j=trail.length-1;j>0;j--)if(dist(mapSites[trail[j]],mapSites[trail[j-1]])>2.5){trail=trail.slice(j);break}
+ toast(names[p.id]+(trail.length>1?' 正在接近':' 已在附近，即将进攻'));
+ if(trail.length===1){arrival();return}
+ m.position.copy(anchor({n:trail[0]}));
+ startMarch(p,trail.slice(1),arrival)
 }
-function cancelMarch(){pending=null;G.goal=null;me().pickup=false;shut();stopPlayer()}
+function forcePortrait(host,f,army,size){
+ if(host>=0)return face(host,size);
+ const k=army.findIndex(n=>n>0);
+ return k<0?badge(f):`<span class="guardPortrait" style="--diameter:${size}px">${modelTag(f,k)}</span>`
+}
+function presentEncounter(){
+ get('toast').classList.remove('show');
+ syncWorld();makePins();
+ const e=pending,attack=e.p===G.you;
+ const left=attack?e.p:e.q,right=attack?e.q:e.p;
+ const id=attack?e.f:e.p,hero=attack?me().army:e.army,foes=attack?e.army:active().army;
+ const summary=(host,f,army,side)=>{
+  const title=host<0?(e.guard?'山野守军':'驻城守军'):names[host]+' · '+heroLevel(G.ps[host].xp)+' 级';
+  const label=host<0?'无英雄':factions[f][0];
+  return `<div>${forcePortrait(host,f,army,88)}<h3>${title}</h3><small>${side} · ${label} · ${total(army)} 人</small></div>`
+ };
+ const title=e.guard?'迎战山野守军':attack?'出击 · '+nodeName(e.n):names[e.p]+'来袭 · '+nodeName(e.n);
+ panel(title,`<div class="vs">${summary(left,G.you,hero,'我方')}<b>战</b>${summary(right,id,foes,'敌方')}</div>`+
+  info('我方　'+mix(G.you,hero)+'<br>敌方　'+mix(id,foes))+
+  controls((attack?btn('取消行军','cancelMarch()'):'')+btn('自动结算','quick()')+btn('手动布阵','beginFight()','primary')),'',false)
+}
+function cancelMarch(){pending=null;G.goal=G.guardGoal=null;me().pickup=false;shut();stopPlayer()}
 function quick(){
  let b=combat(pending),r=simulate(b);showResult(r,true)
 }
 function showResult(r,quickMode=false){
+ if(BT)clearBattleHover();
  document.body.classList.remove('panorama');
  let e=pending,attack=e.p===G.you,win=attack===r.win,army=attack?active().army:e.army,live=attack?r.a:r.b;
+ const reward=win&&(attack||e.q===G.you)?battleXP(e,r):0;
  panel(win?'战斗得胜':'战斗失利',`<div class="content"><p>${win?'胜局已定。':'我军未能守住战局。'}　我方战后尚存 ${total(live)} 人</p><small>战中损失　${mix(G.you,army.map((n,i)=>n-live[i])).replace('暂无兵力','全员平安')}</small>
+  ${reward?'<h4>经验值 +'+xpReward(me(),reward).gain+'</h4>'+xpMeter(me(),reward):''}
   ${e.practice?'<p>试阵结束，地图存档保持不变。</p>':!win&&!held(me())?'<p class="red">无城可退，战败将使本派覆灭。</p>':'<p>战后按城池与医馆规则救治伤员。</p>'}</div>`+controls((quickMode?btn('改为手动','beginFight()'):'')+btn('确认战果','acceptResult()','primary')),'narrow',false);pending.result=r
 }
 function acceptResult(){
  if(pending.practice)return leavePractice();
  document.body.classList.remove('panorama');heldKeys.clear();
  let e=pending,p=active();shut();pending=null;BT=null;fx=[];motion=[];autoPlay=false;
- stage=worldView;mapMode=true;clean(fightView);fightView=null;p.moved=true;p.mp--;
+ if(e.view)({focus,yaw,span,pitch,portraitView}=e.view);
+ gameAudio.stop();stage=worldView;mapMode=true;clean(fightView);fightView=null;p.moved=true;p.mp--;
  resolve(e,e.result);if(G.finished)return finish();
  function resumeMarch(){refresh();if(p.n>=0&&arrived(p,p.n))return;run()}
  if(p===me()&&e.result.win){
@@ -300,17 +424,24 @@ function practice(id=2){
  if(!renderer)init3();
  const foe=id===4?3:4;
  startState(0,id,false);
- const fieldArmy=f=>f===4?[17,0,9,0,5,4,2]:f===2?[22,16,11,0,0,4,2]:[0,14,9,0,5,4,2];
+ const fieldArmy=f=>{
+  if(f===id&&(id===0||id===3||id===5))return [21,15,10,7,5,4,2];
+  if(f===4)return id===4?[17,14,10,7,5,4,2]:[17,14,0,0,5,4,2];
+  if(f===1)return [18,14,9,7,5,4,2];
+  if(f===2)return [22,16,11,7,5,4,2];
+  return [0,14,9,0,5,4,2]
+ };
  me().army=fieldArmy(id);
  pending={p:id,f:foe,q:foe,n:22,army:fieldArmy(foe),practice:true};
  busy=true;screenEl.hidden=true;beginFight()
 }
 function leavePractice(){
  if(!pending?.practice)return;
- pending=BT=G=null;busy=autoPlay=combatLock=false;mapMode=true;
+ clearBattleHover();
+ gameAudio.stop();pending=BT=G=null;busy=autoPlay=combatLock=false;mapMode=true;
  heldKeys.clear();fx=[];markers=[];chars=[];tiles=[];shut();
  stage=worldView;clean(fightView);fightView=null;
- if(location.hash==='#battle')history.replaceState(null,'',location.href.split('#')[0]);
+ if(['#beasts','#battle','#spells'].includes(location.hash))history.replaceState(null,'',location.href.split('#')[0]);
  home()
 }
 function beginFight(){
@@ -323,15 +454,43 @@ function beginFight(){
  for(let a of BT.us)chars.push(makeSquad(a));
  frameArmy();fightUI()
 }
+const battleOrders={
+ KeyW:['等待','移至本轮队尾，每队每轮限一次'],
+ KeyD:['防御','受到的攻击伤害降低 40%，持续到下次行动'],
+ KeyS:['跳过','放弃本次行动，不获得防御减伤']
+};
+function orderButtons(B){
+ const locked=B.u.s!==B.player||autoPlay;
+ return Object.entries(battleOrders).map(([code,[name,tip]])=>{
+  const key=code.slice(-1),unavailable=code==='KeyW'&&!canWait(B);
+  if(unavailable&&!locked)tip=B.u.waitedRound===B.round?'本轮已等待':'已是本轮最后一队';
+  return `<button class="btn orderKey" aria-label="${name}" aria-keyshortcuts="${key}" title="${name}（${key}） · ${tip}" onclick="battleOrder('${code}')" ${locked||unavailable?'disabled':''}>${name}<kbd>${key}</kbd></button>`
+ }).join('')
+}
+function battleOrder(code){
+ if(!BT||Bphase!=='fight'||BT.done||BT.u.s!==BT.player||combatLock||autoPlay||modal||fx.length)return;
+ if(code==='KeyW'){
+  if(!waitTurn(BT))return;
+  spellMode=false;spellUnit=null;queueTurn()
+ }else if(code==='KeyD')perform(null,null);
+ else if(code==='KeyS')perform({x:BT.u.x,z:BT.u.z,n:0},null)
+}
 function fightUI(){
  if(!BT)return;
+ clearBattleHover();
  const B=BT,a=B.u,player=B.player,same=a.s===player,deploy=Bphase==='deploy',range=moves(B,a);
- const ready=new Set(range.map(v=>cellID(v.x,v.z)));
+ const ready=new Set(range.map(v=>cellID(v.x,v.z))),meleeTargets=new Set();
  for(let i=0;i<tiles.length;i++){
   const m=tiles[i],t=cell(i),o=atCell(B,t);
   let color=null;
   if(deploy?inCamp(player,t):same&&ready.has(i))color='#39caba';
-  if(!deploy&&same&&o&&attackSpot(B,a,o,range))color='#fc5031';
+  if(!deploy&&same&&o){
+   const spot=attackSpot(B,a,o,range);
+   if(spot){
+    color='#fc5031';
+    if(!spellMode&&inMelee(spot,o))meleeTargets.add(o)
+   }
+  }
   if(o&&(deploy?swap===o:a===o))color='#ffd060';
   m.visible=!!color;
   if(color){m.material.color.set(color);m.material.opacity=color==='#39caba'?.29:.51}
@@ -342,42 +501,52 @@ function fightUI(){
   const current=deploy?u===swap:u===a;
   m.userData.halo.visible=current;
   const o=document.createElement('button');o.className='pin stack '+(u.s!==player?'foe ':'')+(current?'turn':'');
+  if(meleeTargets.has(u))o.classList.add('meleeTarget');
   o.innerHTML=`<span>${nameOf(u)} </span>${count(u)}<i style="width:${u.life/u.max*100}%"></i>`;
-  o.title=nameOf(u)+' × '+count(u)+'　'+units(u.f,u.k)[2];o.onmouseenter=()=>inspectStack(u.id);o.onmouseleave=resetInspection;
+  o.title=nameOf(u)+' × '+count(u)+'　'+units(u.f,u.k)[2];o.onmouseenter=()=>inspectStack(u.id,o);o.onmouseleave=resetInspection;
   o.onclick=()=>combatClick(u);tags.appendChild(o);markers.push({o,m,u})
  }
- const turn=deploy?'布阵阶段':autoPlay?'自动战斗':same?'我方行动':'敌军行动';
- const hint=deploy?(swap?nameOf(swap)+' 已选中，点青色格移动或交换。':'选中己方队伍，在青色两列内调整站位。'):spellMode?(spellUnit?'选择目标格或交换的友军。':G.you===3?'选择一支敌军。':'选择施法目标。'):same?(a.skip?'受迷魂香影响，只能移动或防守。':'点红格进攻，青格移动。'+units(a.f,a.k)[2]):'敌军正在行动…';
+ if(meleeTargets.size)tags.insertAdjacentHTML('beforeend','<svg id="attackGuide" width="100%" height="100%" stroke="#392010" stroke-width="1.6" stroke-linejoin="round"></svg>');
+ const turn=deploy?'布阵阶段':autoPlay?'自动':same?'我方行动':'敌军行动';
+ const actionHint=meleeTargets.size?'移到红格边缘选方向，金框为出手格。':'点红格进攻，青格移动。';
+ const hint=deploy?(swap?nameOf(swap)+' 已选中，点青色格移动或交换。':'选中己方队伍，在青色两列内调整站位。'):spellMode?(spellUnit?'选择目标格或交换的友军。':G.you===3?'选择一支敌军。':'选择施法目标。'):same?(a.skip?'受迷魂香影响，本次行动无法主动攻击。':actionHint+units(a.f,a.k)[2]):'敌军正在行动…';
  function leader(s){
   const f=s?pending.f:pending.p,host=B.ids[s],army=squad(B,s);
   const name=host<0?(pending.guard?'山野守军':'驻城守军'):names[f];
-  return `<div class="commander ${s?'east':''} ${s!==player?'foe':''}">${face(f,52)}<div><b>${name}</b><small>${factions[f][0]}　${army.length} 队 · ${army.reduce((n,u)=>n+count(u),0)} 人</small></div></div>`
+  const label=host<0?'无英雄':factions[f][0]+' · '+heroLevel(G.ps[host].xp)+' 级';
+  return `<div class="commander ${s?'east':''} ${s!==player?'foe':''}">${forcePortrait(host,f,pending.army,52)}<div><b>${name}</b><small>${label}　${army.length} 队 · ${army.reduce((n,u)=>n+count(u),0)} 人</small></div></div>`
  }
  const order=[a,...B.line.map(i=>B.us[i])].filter(u=>u.life>0);
- const queue=order.map((u,i)=>`<button class="nextUnit ${u.s!==player?'foe':''} ${i===0?'first':''}" onmouseenter="inspectStack(${u.id})" onmouseleave="resetInspection()" onclick="combatClick(BT.us[${u.id}])" aria-label="${nameOf(u)} ${count(u)}">${modelTag(u.f,u.k)}<b>${count(u)}</b></button>`).join('');
+ const queue=order.map((u,i)=>`<button class="nextUnit ${u.s!==player?'foe':''} ${i===0?'first':''}" onmouseenter="inspectStack(${u.id},this)" onmouseleave="resetInspection()" onclick="combatClick(BT.us[${u.id}])" aria-label="${nameOf(u)} ${count(u)}">${modelTag(u.f,u.k)}${u.waitedRound===B.round?'<i class="waitMark" title="本轮已等待">待</i>':''}<b>${count(u)}</b></button>`).join('');
  let passive=player===1&&pending.q===-1;
  hud.innerHTML=leader(0)+leader(1)+`<div class="roundHead"><b>${turn}</b><span>第 ${B.round} 轮</span></div>
- <div class="tacticsLens"><button id="battleLens" onclick="toggleBattleLens()">临阵视角　F</button><button onclick="frameArmy()">全阵　空格</button>${pending.practice?btn('退出试阵','leavePractice()','leavePractice'):''}</div>
+ <div class="tacticsLens">${gameAudio.button()}<button id="battleLens" onclick="toggleBattleLens()">临阵视角　F</button><button onclick="frameArmy()">全阵　空格</button>${pending.practice?btn('退出试阵','leavePractice()','leavePractice'):''}</div>
  <div class="turnTrack">${queue}</div>
  <div class="combatNote"><b id="battleSubject">${deploy?'沙场点兵':nameOf(a)+' × '+count(a)}</b><small id="battleTip">${hint}</small></div>
- <div class="commands">${deploy?btn('开战','goBattle()','primary'):(passive?'':btn(spellMode?'取消施法':factions[G.you][4],'magic()','btn',!same||autoPlay||B.cast[player]))+btn('防守','perform(null,null)','btn',!same||autoPlay)+btn(autoPlay?'停止托管':'自动战斗','toggleAuto()','primary')}</div>`;
+ <div class="commands">${deploy?btn('开战','goBattle()','primary'):(passive?'':btn(spellMode?'取消施法':factions[G.you][4],'magic()','btn heroSpell',!same||autoPlay||B.cast[player]))+btn(autoPlay?'停止':'自动','toggleAuto()','primary',false,autoPlay?'恢复手动指挥':'自动指挥战斗')+orderButtons(B)}</div>`;
  for(let id of ['battleSubject','battleTip'])get(id).dataset.base=get(id).textContent;
  miniatures();redraw=true
 }
-function inspectStack(id){
- if(!BT||combatLock)return;
+function inspectStack(id,element=viewport,aim=null){
+ if(!BT||combatLock||autoPlay)return;
  const u=BT.us[id],a=get('battleSubject'),b=get('battleTip');
  if(!a||!b||!u.life)return;
  a.textContent=nameOf(u)+' × '+count(u)+'　'+units(u.f,u.k)[1];
  b.textContent='生命 '+u.life+'/'+u.max+'　移动 '+speed(BT,u)+' 格　'+units(u.f,u.k)[2];
- if(Bphase==='fight'&&BT.u.s===BT.player&&attackSpot(BT,BT.u,u))showPrediction(u);
+ if(u.s!==BT.player){
+  const spot=aim?aim.spot:Bphase==='fight'&&BT.u.s===BT.player&&!spellMode?attackSpot(BT,BT.u,u):null;
+  element.style.cursor=enemyPointer(u,spot);
+  if(spot)showPrediction(u,spot);
+  else if(!spellMode&&Bphase==='fight'&&BT.u.s===BT.player)b.textContent='无法攻击　·　'+b.textContent
+ }
  markers.find(item=>item.u===u)?.o.classList.add('inspected')
 }
 function resetInspection(){
+ get('attackGuide')?.replaceChildren();
  for(let id of ['battleSubject','battleTip'])if(get(id))get(id).textContent=get(id).dataset.base;
  for(let {o} of markers)o.classList.remove('inspected')
 }
-function combatClick(t){
+function combatClick(t,pointer=null){
  if(!BT||combatLock||autoPlay)return;
  let B=BT,a=B.u,o=atCell(B,t),s=B.player;
  if(Bphase==='deploy'){
@@ -392,20 +561,20 @@ function combatClick(t){
     if(o?.s!==s)return toast('先选择己方队伍');spellUnit=o;fightUI();return
   }
   if(!castSpell(B,s,spellUnit||o,t)){spellUnit=null;return toast('无法作用在该目标上，请重选')}
-  spellMode=false;spellUnit=null;ring(786,.65);fightUI();return
+  spellMode=false;spellUnit=null;fightUI();return
  }
  if(o===a)return toast(units(a.f,a.k)[2]);
- let path=moves(B,a),spot=o?attackSpot(B,a,o,path):path.find(v=>v.x===t.x&&v.z===t.z);
+ let path=moves(B,a),spot=o?aimAttack(o,path,pointer).spot:path.find(v=>v.x===t.x&&v.z===t.z);
  if(!spot)return toast('当前无法到达，青色格可移动，红色格可攻击。');
  perform(spot,o)
 }
 function magic(){
  if(!BT||combatLock||BT.u.s!==BT.player||BT.cast[BT.player])return;
- if(G.you===4){castSpell(BT,BT.player,BT.u);ring(770);fightUI();return}
+ if(G.you===4){castSpell(BT,BT.player,BT.u);fightUI();return}
  spellMode=!spellMode;spellUnit=null;fightUI()
 }
 function goBattle(){
- let us=BT.us;BT=combat(pending);BT.us.forEach((a,i)=>{a.x=us[i].x;a.z=us[i].z});Bphase='fight';queueTurn()
+ let us=BT.us;BT=combat(pending);BT.onCast=battleCast;BT.us.forEach((a,i)=>{a.x=us[i].x;a.z=us[i].z});Bphase='fight';queueTurn()
 }
 function toggleAuto(){autoPlay=!autoPlay;spellMode=false;if(!combatLock)queueTurn();else if(!fx.length)fightUI()}
 function queueTurn(){
@@ -417,61 +586,115 @@ function queueTurn(){
 }
 function perform(spot,target){
  if(!BT||fx.length||BT.done)return;
+ clearBattleHover();
  combatLock=true;spellMode=false;spellUnit=null;
  const B=BT,a=B.u,m=chars[a.id],before=B.us.map(v=>v.life);
  const path=[];for(let t=spot;t?.n;t=t.prev)path.unshift(bPoint(t));
  const hit=target?chars[target.id].position.clone():null,end=path.at(-1)||m.position.clone();
- const projectile=target&&ranged(a.f,a.k)&&end.distanceTo(hit)>spacing*1.1;
- const walk=path.length?walkCycle(m,[m.position.clone(),...path]):null;
- const march=walk?(walk.steps+1)*(autoPlay?54:145):0,act=autoPlay?201:target?468:136;
- turnAction(B,spot,target);
- fx.push({m,walk,march,act,elapsed:0,hit,projectile,before,impact:false,sparks:null});
- if(hit){
-  const f=fx[0];f.sparks=addBlast(end,hit,projectile);f.sparks.o.visible=false
- }
+ const walk=path.length?walkCycle(m,[m.position.clone(),...path],false,hit):null;
+ const march=!walk?0:walk.duration?walk.duration*(autoPlay?.49:1):(walk.steps+1)*(autoPlay?54:145);
+ let contact;
+ turnAction(B,spot,target,()=>{contact=B.us.map(u=>u.life)});
+ const after=B.us.map(u=>u.life);
+ stageStrike(a,target,end,hit,walk,march,before,contact||after);
+ if(contact)stageStrike(target,a,hit,end,null,0,contact,after,true)
 }
 function animateCombat(ms){
  const f=fx[0];if(!f)return;
- const {m,walk,march,act,hit}=f;
- f.elapsed+=Math.min(66,Math.max(0,ms-(f.last??ms)));f.last=ms;
- if(walk)walk.pose(Math.min(1,f.elapsed/march));
- if(f.elapsed<march)return;
- let t=clamp((f.elapsed-march)/act,0,1);
- if(hit){
-  m.rotation.y=Math.atan2(hit.x-m.position.x,hit.z-m.position.z);
-  const lean=sin(t*PI);m.rig.torso.rotation.x=.21*lean;
-  if(m.rig.arms)m.rig.arms[1].upper.rotation.x=-1.275*lean;
-  f.sparks.o.visible=true;animateBlast(f,t)
+ const {walk,march,act,hit}=f;
+ f.elapsed+=clamp(ms-(f.last??ms),0,66);f.last=ms;
+ if(walk&&!f.arrived){
+  walk.pose(Math.min(1,f.elapsed/march));
+  if(f.elapsed<march)return;
+  f.arrived=true
  }
- if(t>=.55&&!f.impact){
-  f.impact=true;ring(hit?147:310,.23);
-  for(let u of BT.us)if(u.life<f.before[u.id]){
-   let q=chars[u.id].position,p=project(q.x,1.94,q.z),o=document.createElement('div');o.className='float';o.textContent='−'+(f.before[u.id]-u.life);o.style.left=p[0]+'px';o.style.top=p[1]+'px';hud.appendChild(o);setTimeout(()=>o.remove(),810)
+ if(hit&&forefootZ[f.m.rig.unit])f.turn??=prepareStrikeTurn(f);
+ const msAfterTurn=f.elapsed-march-(f.turn?.duration||0);
+ const elapsed=hit?kunlunClock(f.m,msAfterTurn,act):msAfterTurn;
+ if(elapsed<0){f.turn.pose((f.elapsed-march)/f.turn.duration);return}
+ const t=clamp(elapsed/act,0,1);
+ if(hit&&!f.recovered){
+  strikePose(f,t);
+  for(const blow of f.blows||[f]){
+   const phase=f.blows?wardenTime(t,blow.index):t;
+   if(phase===0||blow.done)continue;
+   blow.sparks.o.visible=true;animateBlast(blow,phase);gameAudio.combat(blow,phase);
+   if(f.blows){
+    blow.impact=phase>=.55;
+    blow.done=phase===1
+   }
   }
+  f.recovered=t===1
  }
- if(t===1){
-  if(f.sparks){stage.remove(f.sparks.o);clean(f.sparks.o)}
-  fx.shift();queueTurn()
+ if(!f.blows&&t>=.55&&!f.impact){
+  f.impact=true;if(!hit)ring(310,.23)
+ }
+ for(const v of f.reactions){
+  if(elapsed<v.delay||v.finished)continue;
+  if(v.yaw===undefined)showHit(v);
+  const progress=clamp((elapsed-v.delay)/v.duration,0,1);
+  damagePose(v,progress);
+  if(progress===1){v.finished=true;v.m.userData.reacting=false}
+ }
+ if(elapsed>=f.duration){
+  if(hit)for(const blow of f.blows||[f]){stage.remove(blow.sparks.o);clean(blow.sparks.o)}
+  fx.shift();if(!fx.length)queueTurn()
  }
 }
 function unitUnder(e){
- let ray=new T.Raycaster();ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},cam);
+ const v=unproject(e.clientX,e.clientY,groundY);
+ const tile={x:Math.floor((v.x+fieldX)/spacing),z:Math.floor((v.z+fieldZ)/spacing)};
+ // A wing or spear over a red cell must not swallow one of its sectors.
+ if(Bphase==='fight'&&!spellMode&&BT.u.s===BT.player&&atCell(BT,tile)?.s===1-BT.player)return tile;
+ const ray=pointerRay(e.clientX,e.clientY);
  let hit=ray.intersectObjects(chars.filter(m=>m.visible),true)[0]?.object;
  if(hit){while(hit.parent&&hit.parent!==stage)hit=hit.parent;let o=BT.us[chars.indexOf(hit)];if(o)return {x:o.x,z:o.z}}
- let v=unproject(e.clientX,e.clientY,groundY);return {x:Math.floor((v.x+fieldX)/spacing),z:Math.floor((v.z+fieldZ)/spacing)}
+ return tile
 }
-let drag=null;
+let drag=null,battleHover=null,battleHoverFrame=0,hoveredStack=null,hoveredSpot=null;
+function clearBattleHover(){
+ battleHover=null;hoveredStack=null;hoveredSpot=null;
+ viewport.style.cursor='';
+ if(battleHoverFrame)cancelAnimationFrame(battleHoverFrame);
+ battleHoverFrame=0;
+ if(BT)resetInspection()
+}
+function hoverSquad(){
+ battleHoverFrame=0;
+ if(!battleHover||!BT||drag||combatLock||autoPlay||modal)return;
+ const unit=atCell(BT,unitUnder(battleHover));
+ const aim=unit&&unit.s!==BT.player&&BT.u.s===BT.player&&Bphase==='fight'&&!spellMode
+  ?aimAttack(unit,moves(BT,BT.u),battleHover):null;
+ const tile=aim?.spot?cellID(aim.spot.x,aim.spot.z):null;
+ if(unit!==hoveredStack||tile!==hoveredSpot){
+  hoveredStack=unit;hoveredSpot=tile;viewport.style.cursor='';resetInspection();
+  if(unit)inspectStack(unit.id,viewport,aim)
+ }else if(aim)viewport.style.cursor=enemyPointer(unit,aim.spot);
+ if(aim)drawAttackGuide(aim)
+}
 const viewport=get('view');
 window.addEventListener('pointerdown',()=>{if(entrance){entrance=null;redraw=true}},true);
 viewport.onpointerdown=e=>{
  if(e.button!==0&&e.button!==2)return;
- drag={x:e.clientX,y:e.clientY,px:e.clientX,py:e.clientY,orbit:e.button===2||e.shiftKey,id:e.pointerId};
+ if(BT)clearBattleHover();
+ hideMapLabel();drag={x:e.clientX,y:e.clientY,px:e.clientX,py:e.clientY,orbit:e.button===2||e.shiftKey,id:e.pointerId};
  viewport.setPointerCapture(e.pointerId)
 };
-viewport.onpointerleave=()=>{if(townView)townView.cursor=null};
+viewport.onpointerleave=()=>{hideMapLabel();if(townView)townView.cursor=null;if(BT)clearBattleHover()};
 viewport.onpointermove=e=>{
  if(townView)townView.cursor=e.pointerType==='touch'?null:{x:e.clientX,y:e.clientY};
- if(BT&&!drag){if(!combatLock){const o=atCell(BT,unitUnder(e));resetInspection();if(o)inspectStack(o.id)}return}
+ if(BT&&!drag){
+  if(!combatLock&&!autoPlay&&e.pointerType!=='touch'){
+   battleHover=e;
+   if(!battleHoverFrame)battleHoverFrame=requestAnimationFrame(hoverSquad)
+  }
+  return
+ }
+ if(!drag&&mapMode&&!townView&&!BT&&e.pointerType!=='touch'){
+  mapCursor={x:e.clientX,y:e.clientY};
+  if(!mapHoverFrame)mapHoverFrame=requestAnimationFrame(hoverLandmark);
+  return
+ }
  if(!drag||drag.id!==e.pointerId)return;
  let dx=e.clientX-drag.px,dy=e.clientY-drag.py;
  if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>4)drag.moved=true;
@@ -492,7 +715,7 @@ viewport.onpointerup=e=>{
  if(!drag||drag.id!==e.pointerId)return;
  let click=!drag.moved,orbit=drag.orbit;drag=null;if(!click)return;
  if(townView){if(!orbit)townPick(e);return}
- if(BT){if(orbit||document.body.classList.contains("panorama"))return;let {x,z}=unitUnder(e);if(inField({x,z}))combatClick({x,z});return}
+ if(BT){if(orbit||document.body.classList.contains("panorama"))return;let {x,z}=unitUnder(e);if(inField({x,z}))combatClick({x,z},e);return}
  if(document.body.classList.contains('panorama'))return;
  if(orbit){selectNode(null);return}
  let ray=pointerRay(e.clientX,e.clientY);
@@ -505,8 +728,15 @@ viewport.onpointerup=e=>{
  if(hit&&(!soil||hit.distance<soil.distance)){
   let o=hit.object;while(o.userData.node==null)o=o.parent;
   let n=o.userData.node;
-  if(n===me().n&&o!==lootModels[n]){if(!busy)cityAt(n)?city():army();return}
-  selectNode(n,o===lootModels[n]);return
+  const c=cityAt(n);
+  if(c&&o.userData.landmark){
+   if(busy)return;
+   if(!hit.object.userData.gate&&c.id===G.you){openTown(c,-1,false);return}
+   if(n===me().n){selectNode(null);toast('英雄已在城门前');return}
+   selectNode(n,false);return
+  }
+  if(o===heroModels[G.you]){if(!busy)army();return}
+  selectNode(n,o===lootModels[n],o===lootModels['g'+n]);return
  }
  if(!soil)return;
  selectGround(soil.point)
@@ -515,6 +745,7 @@ viewport.oncontextmenu=e=>e.preventDefault();
 viewport.onwheel=e=>{e.preventDefault();if(townView){townView.to=null;townView.a.range=clamp(townView.a.range*(e.deltaY>0?1.1:.902),4.881,41);redraw=true;return}if(!BT)zoom(e.deltaY>0?1.1:.9);else{arena.range=clamp(arena.distance*(e.deltaY>0?1.115:.895),2.07,54);redraw=true}};
 window.onkeydown=e=>{
  if(e.ctrlKey||e.altKey||e.metaKey)return;
+ if(spellShow){spellShow.key(e);return}
  if(heroGallery){heroGallery.key(e);return}
  if(e.key==='Escape'){
   if(document.body.classList.contains('panorama'))document.body.classList.remove('panorama');
@@ -531,20 +762,35 @@ window.onkeydown=e=>{
  if(BT){
   if(e.code==='Space'){e.preventDefault();frameArmy()}
   if(e.code==='KeyF'&&!e.repeat)toggleBattleLens();
+  if(!e.shiftKey&&battleOrders[e.code]){
+   e.preventDefault();
+   if(!e.repeat&&!e.isComposing&&!drag&&!document.body.classList.contains('panorama'))battleOrder(e.code);
+   return
+  }
   if(['KeyQ','KeyE','KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown'].includes(e.code)){e.preventDefault();heldKeys.add(e.code)}
   return
  }
  if(busy)return;
+ if(e.code==='KeyE'){
+  if(!e.repeat&&!e.isComposing&&!e.shiftKey&&!drag&&!G.finished)endDay();
+  return
+ }
  if(e.code==='Space'){e.preventDefault();homeCamera(true)}
  if(e.key==='Enter'&&actionTarget!=null){e.preventDefault();travel()}
  if(e.code==='KeyF'&&!e.repeat)inspectHero();
- if(['KeyQ','KeyE','KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown'].includes(e.code)){e.preventDefault();heldKeys.add(e.code)}
+ if(['ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown'].includes(e.code)){e.preventDefault();heldKeys.add(e.code)}
 };
 window.onkeyup=e=>heldKeys.delete(e.code);
 window.addEventListener('blur',()=>{heldKeys.clear();drag=null});
 home();
 if(location.hash==='#battle')practice();
+if(location.hash==='#spells')openSpellShow();
+if(location.hash==='#niutou')viewRank(5,2);
+if(location.hash==='#units')bestiary(0);
+if(/^#unit[0-5][0-6]$/.test(location.hash))viewRank(+location.hash[5],+location.hash[6]);
+if(location.hash==='#beasts')practice(4);
 if(location.hash==='#city')townTour();
 if(location.hash==='#heroes')openHeroGallery();
-if(location.hash==='#tripo')openHeroGallery(2,'tripo');
-if(location.hash==='#ride'||location.hash==='#steed')openHeroGallery(2,'ride')
+if(location.hash==='#wolf'||location.hash==='#ape')viewRank(4,location.hash==='#wolf'?0:1);
+if(location.hash==='#tripo')openHeroGallery(2,'stand');
+if(['#ride','#steed','#tripo-horse'].includes(location.hash))openHeroGallery(2,'ride')

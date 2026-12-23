@@ -151,36 +151,18 @@ function skySpirit(k){
  root.rig={beast:true,torso,tail,legs:[],hip,fly:(phase,w)=>{wings.forEach((m,j)=>m.rotation.z=(j?1:-1)*.448*sin(phase)*w)},hover:true};
  return root
 }
-// A common equine body for the commanders' mounts and the sacred qilin.
-function courser(b,hip,q,coat='#553326',cloth='#983426'){
- const c=q?'#bc6432':coat,shade=q?'#9c421b':'#29201e',mane=q?'#a13916':'#211918',gold='#cd9442';
+// The sacred qilin troop has its own anatomy, independent of the hero mount.
+function courser(b,hip){
+ const c='#bc6432',shade='#9c421b',mane='#a13916',gold='#cd9442';
  contours(b,[[-.726,hip+.103,.017,.039,shade,c],[-.642,hip+.11,.176,.229,shade,c],[-.49,hip+.119,.254,.293,c,c],[-.25,hip+.09,.239,.266,c,c],[.081,hip+.078,.247,.304,c,c],[.293,hip+.13,.265,.329,c,c],[.427,hip+.133,.191,.258,c,shade],[.499,hip+.126,.036,.106,c,shade]]);
  plume(b,[[0,hip+.097,.215,.209],[0,hip+.347,.325,.195],[0,hip+.572,.425,.141],[0,hip+.702,.497,.105]],c,21,1.25);
  const y=hip+.693;
- if(q)imperialFace(b,y,.568,false);
- else{
-  plume(b,[[0,y+.048,.414,.033],[0,y,.505,.141],[0,y-.066,.626,.123],[0,y-.207,.751,.089],[0,y-.266,.811,.075],[0,y-.292,.827,.008]],(t,k)=>t>.736?'#42312b':c,19,1.18);
-  for(let s of [-1,1]){
-   pearlEye(b,.111,y-.041,.637,s,.62,'#935329');
-   b.rock(s*.051,y-.233,.863,.023,.012,.013,'#201715',1);
-   plume(b,[[s*.065,y+.086,.467,.053],[s*.091,y+.176,.483,.037],[s*.109,y+.254,.496,.002]],c,10,.74);
-   b.bar(.118*s,y+.018,.592,.084*s,y-.224,.791,.025,shade);
-   b.bar(.091*s,y-.202,.739,.006*s,y-.145,.804,.024,gold);
-   plume(b,[[.081*s,y-.229,.77,.014],[.154*s,y-.198,.519,.012],[.171*s,y-.173,.31,.011],[.108*s,y-.036,.095,.011]],shade,7);
-   for(let j=0;j<12;j++){
-    const z=-.539+j*.068;
-    b.rock(s*.236,hip+.11,z,.041,.223,.063,cloth,1,0,-s*.05);
-    b.rock(s*.238,hip-.05,z,.043,.076,.058,gold,1);
-    b.rock(s*.239,hip-.04,z,.045,.066,.058,cloth,1)
-   }
-  }
-  b.rock(0,hip+.334,-.093,.258,.094,.313,shade,3)
- }
+ imperialFace(b,y,.568,false);
  for(let j=0;j<30;j++){
   let t=j/30,s=j%2?1:-1,h=y+.121-t*.45,z=.448-.269*t;
-  plume(b,[[0,h,z,.048],[s*.056,h+.026,z-.109,.046],[s*(.133+.036*cos(j*2)),h-.183,z-.177,.001]],q?(j%3?mane:gold):mane,7,.75,2)
+  plume(b,[[0,h,z,.048],[s*.056,h+.026,z-.109,.046],[s*(.133+.036*cos(j*2)),h-.183,z-.177,.001]],j%3?mane:gold,7,.75,2)
  }
- if(q)for(let s of [-1,1]){
+ for(let s of [-1,1]){
   for(let j=0;j<11;j++)for(let i=0;i<6;i++){
    let a=i*.303-.305,z=-.49+j*.078+(i%2)*.039,color=(i+j)%4?'#ce7938':'#ffbd51';
    const x=s*.244*cos(a),h=hip+.12+.277*sin(a);
@@ -192,29 +174,6 @@ function courser(b,hip,q,coat='#553326',cloth='#983426'){
    plume(b,[[0,hip+.302,z,.051],[.054*s,hip+.448,z-.074,.05],[.03*s,hip+.57+.04*cos(i),z-.163,.003]],i%2?gold:mane,8)
   }
  }
-}
-function ride(id){
- const root=new T.Group(),b=new Batch(),hip=.825,trim=silk[id],coat=['#794027','#9e907e','#5b3423','#352434','#452a24','#27252a'][id];
- courser(b,hip,false,coat,trim);
- for(let s of [-1,1])for(let back of [true,false]){
-  const x=.161*s,z=(back?-.453:.316)+s*.059;
-  plume(b,[[x,.999,z,.133],[x,.76,z,.124],[x,.581,z+(back?.091:-.012),.092],[x,.377,z+(back?-.075:.012),.052],[x,.158,z,.036],[x,.075,z+.033,.052]],(t,k)=>t>.734?'#2a201d':coat,14,1.29);
-  b.rock(x,.049,z+.054,.064,.057,.093,'#211c19',2);
-  b.cyl(x,.169,z,.043,.048,.035,'#c78931',13)
- }
- for(let j=-6;j<=6;j++)plume(b,[[0,1.123,-.583,.067],[j*.011,.984,-.758,.052],[j*.015,.591,-.834,.044],[j*.025,.299+.034*sin(j),-.971,.003]],j%2?'#21181a':'#342622',7);
- root.add(b.mesh());
- const rider=traveler(id);
- for(let leg of rider.rig.legs){
-  leg.thigh.rotation.z=.519*leg.s;
-  leg.thigh.rotation.x=-.98;
-  leg.thigh.position.x=.141*leg.s;
-  leg.shin.position.set(.333*leg.s,.695,.31);
-  leg.shin.rotation.x=.251;leg.foot.position.set(.333*leg.s,.335,.221);
- }
- for(let arm of rider.rig.arms){arm.upper.rotation.x=-.3;arm.lower.rotation.x=-1.08}
- rider.position.set(0,.389,-.111);
- root.add(rider);return polish(root)
 }
 function forestCat(b,hip,bear){
  const fur=bear?'#382d2b':'#b96623',pale=bear?'#8e694a':'#f0dec0',dark='#211c1b',w=bear?1.27:1;
@@ -331,11 +290,13 @@ const stillFigures=matchMedia('(prefers-reduced-motion: reduce)');
 function idlePose(model,t){
  if(stillFigures.matches)return;
  const r=model.rig,u=sin(t*2.17);
+ if(r.idle)return r.idle(t);
+ r.sway?.(t);
  r.torso.position.y=(r.hip||.92)+(r.hover?.064:.009)*u;
  r.torso.rotation.x=r.hover?.057*sin(t*1.91):.014*u;
  if(r.hover)r.fly(t*3.43,.627);
  if(r.tail)r.tail.rotation.y=.24*sin(t*2.41);
- if(r.arms)for(let a of r.arms)a.upper.rotation.x=-.056+a.s*.033*u
+ if(r.arms&&!r.maul)for(let a of r.arms)a.upper.rotation.x=-.056+a.s*.033*u
 }
 
 // Rank-specific silhouettes and embroidery on top of the jointed garment.
@@ -376,7 +337,15 @@ function courtDress(model,b,f,k,color){
  if(f===1||f===5&&k>=4){
   const c=f===5?'#a8312b':'#476c75';
   for(let s of [-1,1]){
-   cord([[s*.12,1.45,.091],[s*.22,1.302,-.044],[s*.309,1.306,-.24],[s*.443,1.23,-.319],[s*.509,.85,-.467]],c,.022);
+   // Fold a double-edged silk stole around the shoulder and down the cloak.
+   const ribbon=(i,v)=>{
+    const u=i/28,w=.044*(1-.29*u)*v;
+    return [s*(.139+.164*sin(2.46*u)+w),1.415-.689*u*u+.038*cos(u*9)+w*sin(u*8),
+     .076-.51*u+.059*sin(u*6)-w*cos(u*8)]
+   };
+   for(let i=0;i<28;i++)for(const [l,r,h] of [[-1,-.84,gold],[-.84,.84,c],[.84,1,gold]]){
+    b.quad(ribbon(i,l),ribbon(i,r),ribbon(i+1,r),ribbon(i+1,l),i===26?edge:h,.87+.13*cos(i*.43))
+   }
    for(let j=0;j<2;j++){
     let x=s*(.104+j*.044);
     const P=(i,u)=>[x+u+.035*s*sin(i*.52),1.114-.043*i,.172+.011*i];

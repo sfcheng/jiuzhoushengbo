@@ -16,9 +16,11 @@ const distance=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.z-b.z),adj=(a,b)=>distance(a,
 function combat(e){
  let B={us:[],e,rocks:fieldRocks(e),round:0,done:false,cast:[false,false],seen:[{},{}],line:[],ids:[e.p,e.q],player:e.p===G.you?0:1};
  [G.ps[e.p].army,e.army].forEach((army,s)=>{
+  const commander=G.ps[B.ids[s]];
+  const bonus=commander?levelDamage(commander.xp):0;
   const f=s?e.f:e.p,size=army.filter(Boolean).length;let j=0;
   const gap=Math.min(3,(rows-1)/Math.max(1,size-1));
-  army.forEach((n,k)=>{if(n)B.us.push({id:B.us.length,f,s,k,life:hp[k]*n,max:n*hp[k],x:s?cols-1:0,z:Math.floor((rows-1)/2+(j++-(size-1)/2)*gap),speed:fly(f,k)?6:ranged(f,k)?3:4+(k%2),hits:0,skills:G.ps[B.ids[s]]?.skills||[],gear:G.ps[B.ids[s]]?.items||[]})})
+  army.forEach((n,k)=>{if(n)B.us.push({id:B.us.length,f,s,k,life:hp[k]*n,max:n*hp[k],x:s?cols-1:0,z:Math.floor((rows-1)/2+(j++-(size-1)/2)*gap),speed:fly(f,k)?6:ranged(f,k)?3:4+(k%2),hits:0,bonus,skills:commander?.skills||[],gear:commander?.items||[]})})
  });nextActor(B);return B
 }
 function nextActor(B){
@@ -33,6 +35,17 @@ function nextActor(B){
   u=B.us[B.line.shift()]
  }
  u.block=false;B.u=u
+}
+function canWait(B){
+ return !B.done&&B.u.waitedRound!==B.round&&B.line.some(id=>B.us[id].life>0)
+}
+function waitTurn(B){
+ if(!canWait(B))return false;
+ // Postpone the same action. Debuffs and damage tick only when it is spent.
+ B.u.waitedRound=B.round;
+ B.line.push(B.u.id);
+ nextActor(B);
+ return true
 }
 function resultOf(B){
  let a=zero(),b=zero();for(let u of B.us)(u.s?b:a)[u.k]=count(u);
@@ -54,20 +67,34 @@ function moves(B,a){
  }
  return dest
 }
-function attackSpot(B,a,b,path=moves(B,a)){
- if(a.skip||!b||b.s===a.s)return null;
- if(ranged(a.f,a.k)&&!others(B,a).some(x=>adj(a,x)))return path[0];
- return path.filter(t=>adj(t,b)&&(!ranged(a.f,a.k)||!t.n))[0]||null
+// Melee includes the four corners. Movement, auras and area effects
+// keep their original four-neighbour distances.
+function inMelee(a,b){
+ return Math.max(Math.abs(a.x-b.x),Math.abs(a.z-b.z))===1
+}
+function attackSpots(B,a,b,path=moves(B,a)){
+ if(a.skip||!b||!b.life||b.s===a.s)return [];
+ if(ranged(a.f,a.k)){
+  // A pinned shooter can only fight an adjacent enemy from its own tile.
+  if(!others(B,a).some(o=>inMelee(a,o))||inMelee(a,b))return [path[0]];
+  return []
+ }
+ return path.filter(t=>inMelee(t,b))
+}
+// Path order is shortest first for AI, the initiative strip and central clicks.
+function attackSpot(B,a,b,path){
+ return attackSpots(B,a,b,path)[0]||null
 }
 function pushUnit(B,a,b,spaces=1){
  if(is(b,1,2))return;
  let dx=b.x-a.x,dz=b.z-a.z,dir=Math.sign(spaces);
- let x=Math.abs(dx)>=Math.abs(dz)?Math.sign(dx)*dir:0,z=x?0:Math.sign(dz)*dir;
+ let x=Math.abs(dx)>=Math.abs(dz)?Math.sign(dx)*dir:0,z=x&&!inMelee(a,b)?0:Math.sign(dz)*dir;
  for(let i=0;i<Math.abs(spaces);i++){let t={x:b.x+x,z:b.z+z};if(atCell(B,t)||blocked(B,t))return;Object.assign(b,t)}
 }
 function castSpell(B,s,a,t){
  if(B.cast[s]||B.ids[s]<0)return false;
  let f=B.ids[s];if(!a||!a.life||a.s!==(f===3?1-s:s))return false;
+ const from={x:a.x,z:a.z};
  if(f===0)a.ward=2;
  if(f===1){
   let o=atCell(B,t);if(!o||o.s!==s||o===a)return false;
@@ -77,7 +104,7 @@ function castSpell(B,s,a,t){
  if(f===3)a.skip=true;
  if(f===4)allies(B,a).forEach(o=>o.march=2);
  if(f===5){if(count(a)===a.max/hp[a.k])return false;a.life=Math.min(a.max,a.life+Math.ceil((a.max/hp[a.k]-count(a))/2)*hp[a.k])}
- B.cast[s]=true;return true
+ B.cast[s]=true;B.onCast?.(f,a,from);return true
 }
 function hurt(B,a,n){
  a.life=Math.max(0,a.life-Math.round(n));
@@ -86,8 +113,9 @@ function hurt(B,a,n){
   else if(a.k!==6){let saint=allies(B,a).find(v=>is(v,0,5)&&!v.saved);if(saint){saint.saved=true;a.life=Math.ceil(a.max/hp[a.k]/4)*hp[a.k]}}
  }
 }
-function strike(B,a,b,from,ret=false){
- let melee=adj(a,b),d=atk[a.k]*count(a),first=a.hits===0,step=distance(from,a),team=B.seen[a.s],other=B.seen[b.s];a.hits++;
+function strike(B,a,b,from,ret=false,onCounter){
+ let melee=inMelee(a,b),d=atk[a.k]*count(a),first=a.hits===0,step=distance(from,a),team=B.seen[a.s],other=B.seen[b.s];a.hits++;
+ if(a.bonus)d*=1+a.bonus/100;
  if(melee&&ranged(a.f,a.k)&&!is(a,2,6))d*=.5;
  if(B.round===1)d*=(hasSkill(a,2)?1.15:1)*(hasSkill(b,3)?.85:1);
  if(is(a,2,1))d*=1.2;if(is(a,2,3)&&distance(a,b)>=5)d*=1.3;
@@ -114,7 +142,7 @@ function strike(B,a,b,from,ret=false){
  if(melee)team.vanguard=true;
  if(is(a,0,1)){let o=allies(B,a).find(t=>t.life%hp[t.k]);if(o)o.life=Math.min(o.life+Math.round(d*.3),count(o)*hp[o.k])}
  if(is(a,0,3))b.ret=0;
- if(is(a,0,4))b.slow=2;
+ if(is(a,0,6))b.slow=2;
  if(is(a,1,1)||is(a,3,1)){b.dot=d*(a.f===1?.3:.2);b.turns=a.f===1?1:2}
  if(is(a,1,6)&&first)[b,...nearby].forEach(o=>o.slow=10);
  if(is(a,3,3)&&first)b.root=true;
@@ -123,20 +151,22 @@ function strike(B,a,b,from,ret=false){
  if(is(a,5,6)&&first&&b.life<=b.max*.2)hurt(B,b,b.life);
  if(is(a,3,6)&&first)B.pool={x:a.x,z:a.z,s:a.s,end:B.round+1};
  if(is(a,2,0)||is(a,1,4))if(nearby.length)hurt(B,nearby[0],d*.5);
- if(is(a,0,6)&&first||is(a,4,4))nearby.filter(t=>a.f===0||t.x===b.x).forEach(t=>hurt(B,t,d*(a.f===0?1:.5)));
+ if(is(a,0,4)&&first||is(a,4,4))nearby.filter(t=>a.f===0||t.x===b.x).forEach(t=>hurt(B,t,d*(a.f===0?1:.5)));
  if(is(a,4,6)||is(a,2,5))for(let j=1;j<=(a.f===2?1:2);j++){
   let t=atCell(B,{x:b.x+j*(b.x-a.x),z:b.z+j*(b.z-a.z)});if(t&&t.s!==a.s)hurt(B,t,d*(a.f===2?.7:1))
  }
- if(melee&&b.life>0&&b.ret>0&&!noRet){b.ret--;strike(B,b,a,b,true)}
+ if(melee&&b.life>0&&b.ret>0&&!noRet){
+  b.ret--;onCounter?.();strike(B,b,a,b,true)
+ }
  if(b.life>0){
   if(is(a,3,5)||is(a,5,4)&&first)pushUnit(B,a,b,a.f===3?-1:-2);
   else if(is(a,2,6)&&melee||is(a,4,1)&&first||a.gear.includes(15)&&!melee&&!team.fan){pushUnit(B,a,b);if(!melee)team.fan=true}
  }
  if(is(a,1,0)){a.x=from.x;a.z=from.z}
 }
-function turnAction(B,spot,target){
+function turnAction(B,spot,target,onCounter){
  let a=B.u,from={x:a.x,z:a.z};if(!spot)a.block=true;else{a.x=spot.x;a.z=spot.z}
- if(target)strike(B,a,target,from);
+ if(target)strike(B,a,target,from,false,onCounter);
  if(a.turns&&a.life){hurt(B,a,a.dot);a.turns--}
  if(B.pool&&B.pool.s!==a.s&&B.round<=B.pool.end&&adj(a,B.pool)&&a.life)hurt(B,a,a.max*.1);
  a.skip=a.root=false;a.slow=0;nextActor(B)
@@ -148,10 +178,10 @@ function autoOrder(B){
   if(f===0||f===4)castSpell(B,s,top(friends));
   if(f===3)castSpell(B,s,top(foes));
   if(f===5)castSpell(B,s,friends.find(o=>o.life<o.max*.7));
-  if(f===2&&ranged(a.f,a.k)&&foes.some(o=>adj(a,o))){
-    let t=moves(B,a).find(t=>t.n&&t.n<=2&&!foes.some(o=>adj(o,t)));if(t)castSpell(B,s,a,t)
+  if(f===2&&ranged(a.f,a.k)&&foes.some(o=>inMelee(a,o))){
+    let t=moves(B,a).find(t=>t.n&&t.n<=2&&!foes.some(o=>inMelee(o,t)));if(t)castSpell(B,s,a,t)
   }
-  if(f===1&&ranged(a.f,a.k)&&foes.some(o=>adj(a,o))){
+  if(f===1&&ranged(a.f,a.k)&&foes.some(o=>inMelee(a,o))){
     let o=friends.find(o=>!ranged(o.f,o.k));if(o)castSpell(B,s,a,o)
   }
  }

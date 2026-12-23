@@ -62,7 +62,7 @@ function dressRank(group,id,k){
   b.rock(.049*s,1.555,k===3?.249:.185,.018,.012,.018,shade,1);
   if(k===2)tailor(b,[[1.73,.061,.054,.083*s],[1.777,.048,.039,.184*s],[1.877,.031,.023,.249*s],[1.987,.002,.002,.222*s]],'#bca578')
  }
- if(high||id===1&&k===1){
+ if(high&&!(id===0&&k===6||id===1&&k===5||id===5&&k===6)||id===1&&k===1){
   for(let j=-3;j<=3;j++){
    let h=.185-.017*Math.abs(j);
    b.rock(j*.033,1.756,.068,.022,h*.58,.027,j%2?trim:color,2,0,-j*.153)
@@ -91,7 +91,7 @@ function dressRank(group,id,k){
   for(let j=0;j<3;j++)band.cyl(0,-.053-j*.041,.018+j*.015,.075-j*.004,.073-j*.004,.014,j===1?color:trim,16);
   lower.add(band.mesh())
  }
- if(k===0||id===2&&(k===4||k===5)||id===1&&k===4){
+ if(k===0&&id!==5||id===1&&k===4){
   const wand=new Batch();
   wand.cyl(0,.018,0,.022,.021,1.736,shade,16);
   for(let j of [-1,1]){
@@ -99,7 +99,8 @@ function dressRank(group,id,k){
    for(let l=0;l<4;l++)wand.cyl(0,.018+j*(.611+l*.036),0,.024,.024,.012,l===2?trim:color,14)
   }
   if(id===0||id===1){circlet(wand,0,.926,0,.074,.013,trim);wand.rock(0,.926,0,.034,.052,.034,jade,2)}
-  const staff=wand.mesh();staff.position.set(-.014,-.24,.083);staff.rotation.x=.695;staff.rotation.z=-.189;arms[1].lower.add(staff)
+  const staff=wand.mesh();staff.position.set(-.014,-.24,.083);staff.rotation.x=.695;staff.rotation.z=-.189;arms[1].lower.add(staff);
+  arms[1].grip={mesh:staff,lean:.695}
  }
  if(id===2&&k===1){
   let trimSet=new Batch();
@@ -109,10 +110,10 @@ function dressRank(group,id,k){
    trimSet.rock(.132*sin(h),-.17+.137*cos(h),.146,.017,.052,.017,trim,2,0,-h)
   }
   arms[1].lower.add(trimSet.mesh())
- }else if(ranged(id,k)){
+ }else if(id===1&&k===4){
   const seal=new Batch();seal.rock(0,-.173,.133,.064,.064,.064,jade,3);
   circlet(seal,0,-.173,.133,.095,.009,trim,20);
-  arms[1].lower.add(seal.mesh(new T.MeshBasicMaterial({vertexColors:true})))
+  arms[0].lower.add(seal.mesh(new T.MeshStandardMaterial({vertexColors:true,roughness:.23,metalness:.18})))
  }
  for(let arm of arms){
   const raised=arm.s===1||k===2;
@@ -120,7 +121,7 @@ function dressRank(group,id,k){
   arm.lower.rotation.x=arm.rest;
   arm.upper.rotation.z=arm.s*.074
  }
- const clothes=b.mesh(surface('patina',{roughness:.58}));clothes.position.y=-.92;torso.add(clothes)
+ const clothes=b.mesh();clothes.position.y=-.92;torso.add(clothes)
 }
 function beastBody(f,k){
  const b=new Batch(),group=new T.Group(),legs=[],torso=new T.Group();
@@ -130,7 +131,7 @@ function beastBody(f,k){
  const hip=spider?.34:frog?.338:qilin?.713:rhino||bear?.638:.561,wide=rhino||bear?.37:spider?.307:.245;
  torso.position.y=hip;group.add(torso);
  if(k===0)wildHound(b,hip,f===3);
- else if(qilin)courser(b,hip,true);
+ else if(qilin)courser(b,hip);
  else if(rhino)wildRhino(b,hip);
  else if(tiger||bear)forestCat(b,hip,bear);
  else if(hydra)nineHeads(b,hip);
@@ -196,34 +197,12 @@ function beastBody(f,k){
  return group
 }
 function troop(f,k){
- let animal=f===4&&k!==1||f===3&&![2,5].includes(k);
+ const key=wildKey(f,k);
+ if(key)return wildUnit(key);
+ const animal=f===4||f===3&&![2,5].includes(k);
  let model=animal?beastBody(f,k):traveler(f,true,k);
  model.rig.flying=fly(f,k);
- if(f===4&&k===1){
-  const b=new Batch();b.rock(0,.69,.055,.149,.169,.146,'#99532d',3);
-  for(let s of [-1,1]){b.rock(.143*s,.697,.014,.051,.071,.041,'#c77a4c',2);b.rock(.047*s,.724,.194,.023,.012,.015,'#251e1d',2)}
-  b.rock(0,.657,.172,.073,.059,.05,'#c7986a',2);for(let s of [-1,1]){
-   b.rock(.065*s,.749,.17,.068,.045,.03,'#c18a59',3,0,s*.31);
-   b.rock(.059*s,.714,.201,.02,.014,.009,'#281b12',2);
-   b.rock(.061*s,.742,.203,.053,.011,.011,'#493321',2,0,.26*s);
-   b.rock(.022*s,.675,.221,.013,.009,.007,'#38241a',2);
-   b.rock(.14*s,.689,.067,.032,.051,.023,'#a86843',2);
-   for(let j=0;j<6;j++)b.rock((.103+.006*j)*s,.662+.016*j,.104,.021,.065,.033,'#63391f',2,0,.48*s)
-  }
-  b.rock(0,.631,.217,.042,.004,.008,'#452617',2);
-  b.cyl(0,.779,.034,.158,.158,.021,'#c29241',30);
-  for(let s of [-1,1]){
-   for(let j=0;j<16;j++){
-    let h=.712-.01*j,x=.106+j*.001;
-    plume(b,[[s*x,h,.141,.021],[s*(x+.029),h-.033,.113,.024],[s*(x+.073),h-.071,.082-j*.004,.001]],j%3?'#633113':'#af6938',7,.56,2)
-   }
-   plume(b,[[s*.011,.788,.178,.012],[s*.094,.834,.126,.011],[s*.162,.865,.01,.009],[s*.207,.824,-.104,.001]],'#f2bc5a',8)
-  }
-  plume(b,[[0,.134,-.105,.042],[-.184,-.193,-.431,.04],[-.338,-.331,-.664,.035],[-.386,.02,-.864,.031],[-.343,.222,-.779,.023],[-.317,.161,-.685,.002]],'#794221',11,1,5);
-  b.rock(0,.791,.181,.027,.031,.017,'#53ab8f',2);
-  model.rig.torso.add(b.mesh())
- }
- return polish(model)
+ return rankFinish(polish(model),f,k)
 }
 // A snout, chest and haunches built as cross-sections along the spine.
 // Each row contains the position, oval radii and local crest colour.

@@ -62,8 +62,8 @@ function pavilion(b,x,y,z,w,h,d,c,detail=true){
  b.box(x,y+h,z,w*1.8,.063,d*1.84,oak);
  eaves(b,x,y+h+.036,z,w,.16+w*.2,d,c,detail)
 }
-function capital(id){
- const b=new Batch(),c=['#9f6425','#3c6766','#344450','#604260','#485839','#333448'][id],rock='#726e65';
+function martialFort(){
+ const b=new Batch(),c='#344450',rock='#726e65';
  b.box(0,.022,0,4.29,.832,3.14,rock);
  b.box(0,.442,0,4.06,.053,3.11,'#ae9f82');
  for(let side of [0,1])for(let s of [-1,1]){
@@ -88,6 +88,36 @@ function capital(id){
    wall(i,1.233,.12,.162,.032,.13,'#a59b86')
   }
  }
+ for(let s of [-1,1]){
+  for(let t of [-1,1]){
+   let x=1.928*s,z=1.501*t;
+   b.box(x,.632,z,.572,.985,.553,rock);
+   pavilion(b,x,1.122,z,.459,.33,.435,c,false);
+  }
+  for(let k=0;k<3;k++)pavilion(b,1.474*s,.69,.81-k*.82,.441,.492,.399,c,false);
+  pavilion(b,.81*s,.498,.72,.42,.423,.356,c,false);
+  b.box(.96*s,.524,-.891,.288,.89,.737,'#a59981')
+ }
+ b.box(0,.683,-.471,2.08,1.055,1.64,'#958a78');
+ for(let j=0;j<11;j++)b.box(0,.523+j*.065,1.18-j*.079,.84,.103,.119,'#baa88c');
+ for(let q of [-1,1]){
+  b.bar(q*.461,.582,1.194,q*.461,1.265,.329,.073,'#d9c5a2');
+  for(let j=-4;j<=4;j++)b.cyl(q*1.019,1.32,-.471+j*.186,.025,.029,.254,'#cbb998',6)
+ }
+ const levels=3;
+ for(let j=0;j<levels;j++){
+  let w=1.26-j*.213;
+  pavilion(b,0,1.228+j*.624,-.51,w,.485-j*.034,w*.739,c);
+  if(j===levels-1){
+   let y=1.228+j*.624+.485-j*.034+.16+w*.2;
+   b.cyl(0,y+.14,-.51,.012,.051,.32,bronze);
+   for(let k=0;k<3;k++)b.rock(0,y+.094+k*.069,-.51,.069-.014*k,.034,.069-.014*k,bronze,1)
+  }
+ }
+ return b.mesh(surface('patina'))
+}
+function martialGate(b){
+ const c=slate;
  // Arched portal, voussoirs and recessed double doors.
  for(let i=0;i<17;i++){
   let xy=(q,r,t)=>[r*cos(PI*q/17),.664+r*sin(PI*q/17),t];
@@ -107,34 +137,6 @@ function capital(id){
  }
  for(let i=0;i<6;i++)b.box(0,-.091-.021*i,1.873+.115*i,.915,.516-.032*i,.135,'#ac9e87');
  pavilion(b,0,1.075,1.632,.828,.415,.433,c);
- for(let s of [-1,1]){
-  for(let t of [-1,1]){
-   let x=1.928*s,z=1.501*t;
-   b.box(x,.632,z,.572,.985,.553,rock);
-   pavilion(b,x,1.122,z,.459,.33,.435,c,false);
-   if(id===1||id===5)pavilion(b,x,1.635,z,.329,.27,.302,c,false)
-  }
-  for(let k=0;k<3;k++)pavilion(b,1.474*s,.69,.81-k*.82,.441,.492,.399,c,false);
-  pavilion(b,.81*s,.498,.72,.42,.423,.356,c,false);
-  b.box(.96*s,.524,-.891,.288,.89,.737,'#a59981')
- }
- b.box(0,.683,-.471,2.08,1.055,1.64,'#958a78');
- for(let j=0;j<11;j++)b.box(0,.523+j*.065,1.18-j*.079,.84,.103,.119,'#baa88c');
- for(let q of [-1,1]){
-  b.bar(q*.461,.582,1.194,q*.461,1.265,.329,.073,'#d9c5a2');
-  for(let j=-4;j<=4;j++)b.cyl(q*1.019,1.32,-.471+j*.186,.025,.029,.254,'#cbb998',6)
- }
- let levels=[4,4,3,3,3,4][id];
- for(let j=0;j<levels;j++){
-  let w=(1.26-j*.213)*(levels===4?.897:1);
-  pavilion(b,0,1.228+j*.624,-.51,w,.485-j*.034,w*.739,c);
-  if(j===levels-1){
-   let y=1.228+j*.624+.485-j*.034+.16+w*.2;
-   b.cyl(0,y+.14,-.51,.012,.051,.32,bronze);
-   for(let k=0;k<3;k++)b.rock(0,y+.094+k*.069,-.51,.069-.014*k,.034,.069-.014*k,bronze,1)
-  }
- }
- return b.mesh(surface('patina'))
 }
 function causeways(b){
  decks.length=0;
@@ -167,8 +169,31 @@ function causeways(b){
 }
 function landmarks(shade){
  const b=new Batch();causeways(b);
- for(let n of land.forks){
+ const structures=stage.userData.landmarks=[];
+ for(const [i,n] of land.forks.entries()){
   let {x,z}=land.pts[n],y=height(x,z);
+  const id=G.cities[i].origin;
+  if(id!==2){
+    const plot=land.verges[i];if(!plot)continue;
+    const X=plot.x,s=X<x?-1:1;
+    z=plot.z;y=ground(X,z);
+    shade(X,z,plot.r*2);
+    if(id===0)stupa(b,X,y,z,.364,4);
+    if(id===1){
+     b.cyl(X,y+.623,z,.092,.199,1.696,'#c1deda',8);
+     b.cyl(X,y-.037,z,.238,.286,.322,'#89958d',8);
+     b.cyl(X,y+1.471,z,.184,.178,.094,bronze,8);
+     b.rock(X,y+1.661,z,.103,.222,.103,'#6bc8c0',2)
+    }
+    if(id===3){
+     plume(b,[[X,y,z,.143],[X+.183*s,y+.903,z,.092],[X-.144*s,y+1.535,z,.052],[X-.246*s,y+1.39,z,.011]],'#662d45');
+     lantern(b,X-.246*s,y+1.207,z,1.073);
+     petalCrown(b,X,y,z,.378,.388,'#e689a0',10)
+    }
+    if(id===4)horn(b,X,y,z,s,1.59);
+    if(id===5)brazier(b,X,y,z,.917)
+   continue
+  }
   for(let j of [-1,1]){
    b.cyl(x+j*.764,y+.511,z,.053,.071,1.61,timber);
    b.cyl(x+j*.764,y+.021,z,.101,.169,.287,'#837c72');
@@ -179,12 +204,15 @@ function landmarks(shade){
  for(let c of G.cities){
   let {x,z}=land.pts[c.n];shade(x,z,3.68,.91);
   let city=put(capital(c.origin),x,height(x,z)-.021,z);
-  city.userData.node=c.n
+  city.userData={node:c.n,landmark:true,top:city.userData.top};structures.push(city)
  }
  for(let n in G.shrines){
   let {x,z}=land.pts[n],y=height(x,z);shade(x,z,1.5);
-  for(let j=0;j<4;j++){let w=.82-j*.107;pavilion(b,x,y+j*.483,z,w,.351,w*.869,'#715134',false)}
-  b.cyl(x,y+2.225,z,.012,.083,.435,bronze)
+  const tower=new Batch();
+  for(let j=0;j<4;j++){let w=.82-j*.107;pavilion(tower,0,j*.483,0,w,.351,w*.869,'#715134',false)}
+  tower.cyl(0,2.225,0,.012,.083,.435,bronze);
+  const shrine=put(tower.mesh(surface('patina')),x,y,z);
+  shrine.userData={node:+n,landmark:true,top:2.5};structures.push(shrine)
  }
  stage.add(b.mesh(surface('patina')))
 }

@@ -25,14 +25,23 @@
 .combatNote,.commands{position:absolute;bottom:17px}
 #hud .combatNote{left:16px;width:min(28vw,410px);padding:12px 16px;pointer-events:none}
 .combatNote b{font-size:21px}
-.commands{right:16px;display:flex;justify-content:end;align-items:center;gap:6px;max-width:28vw;flex-wrap:wrap}
-.commands button{font-size:16px;padding:11px 15px}
+.commands{right:16px;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;width:min(27vw,315px)}
+.commands button{font-size:16px;padding:9px 3px;white-space:nowrap}
+.commands .heroSpell{grid-column:span 2}
+.commands .primary:first-child{grid-column:1/-1}
+.commands .orderKey{display:flex;align-items:center;justify-content:center;gap:6px}
+.orderKey kbd{font:600 12px Georgia;letter-spacing:0;line-height:17px;min-width:18px;border-radius:3px;border:1px solid #ddbc7a88;background:#071c218a;color:#ffdfa1}
+.nextUnit .waitMark{position:absolute;left:0;top:0;font:13px/18px var(--kai);background:#6f441bea;color:#ffe9ac;padding:0 3px;border-radius:0 0 4px 0}
 .commands .primary:only-child{min-width:142px;font:22px var(--kai);letter-spacing:.25em}
 .pin.stack{font:bold 14px/16px Georgia;color:#fff6e1;background:var(--deep);min-width:26px;padding:1px 5px 2px;border:1px solid var(--side);border-radius:3px;text-shadow:0 1px 2px #000;box-shadow:0 2px 4px #0007}
 .pin.stack span{font:13px/18px "Microsoft YaHei";display:none}
 .pin.stack:is(.inspected,.detail) span{display:inline}
 .pin.stack i{display:block;height:2px;background:var(--side)}
 .pin.stack:is(.turn,.inspected){outline:2px solid #ffe59d;z-index:1}
+/* The count sits on the target square. Leave its centre and corners clickable. */
+.pin.stack.meleeTarget:not(.detail){pointer-events:none}
+.pin.stack.meleeTarget.inspected:not(.detail){visibility:hidden}
+#attackGuide{position:absolute;inset:0;pointer-events:none;filter:drop-shadow(0 1px 2px #160e08aa)}
 @media(max-height:735px),(max-width:970px){
  #hud .commander,#hud .commander.east{padding:6px 9px;top:8px;gap:8px;min-width:initial}
  .commander .face{--w:38px!important}
@@ -43,15 +52,28 @@
  .tacticsLens{top:39px}
  .tacticsLens button{padding:4px 8px;font-size:13px}
  .commands{bottom:9px;right:8px;gap:4px}
- .commands button{padding:7px 9px;font-size:14px}
+ .commands button{padding:7px 2px;font-size:14px}
+ .commands .orderKey{gap:3px}
  .turnTrack{bottom:14px;--tile:clamp(25px,3.6vw,45px);gap:3px}
  .pin.stack{font-size:12px;min-width:21px;line-height:13px;padding:1px 3px}
 }
 @media(max-width:740px){
  .commander .face,.roundHead span{display:none}
- .turnTrack{bottom:76px;--tile:clamp(23px,6vw,34px)}
+ .turnTrack{bottom:96px;--tile:clamp(23px,6vw,34px)}
  #hud .combatNote{width:49vw}
- .commands{max-width:46vw}
+ .commands{width:46vw}
  .tacticsLens button{font-size:12px;padding:4px 6px}
  .commander small{font-size:10px}
 }
+@media(max-width:420px){.orderKey kbd{display:none}}
+.effectButton svg{display:block;margin:auto;width:1.1em;height:1.1em}
+.effectButton[aria-pressed=false]{color:#b8ae91}
+.tacticsLens .effectButton{width:auto;height:auto;border-radius:3px;display:grid;place-items:center}
+/* Full-screen practice stage, isolated from tactical controls. */
+.spellShow{position:fixed;inset:0;z-index:55;display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(#061917a8,transparent 17%,transparent 68%,#071816f5);color:#ffe7b0;pointer-events:auto}
+.spellShow header{display:flex;align-items:center;justify-content:space-between;padding:2vh 3vw;font-size:24px;letter-spacing:.18em}
+.spellShow section{text-align:center;padding:0 2vw 2vh}
+.spellShow button{background:#102421ed;color:#ffe7b0;border:1px solid #d6ae7196;border-radius:3px;margin:3px;padding:8px 15px;font-size:16px;cursor:pointer}
+.spellShow button:hover,.spellShow button[aria-pressed=true]{background:#8a3824;border-color:#ffdc98;color:white}
+.spellShow p{margin:6px auto;color:#fff4d9;font-size:15px;text-shadow:0 2px 4px #000}
+@media(max-width:740px),(max-height:620px){.spellShow button{font-size:13px;padding:5px;margin:2px}.spellShow p{font-size:12px}.spellShow header{font-size:17px}}

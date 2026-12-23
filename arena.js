@@ -37,7 +37,7 @@ function battleLens(ar){
  let arm=cos(alpha)*a.distance;
  cam.position.set(a.x+sin(g)*arm,Math.max(.66,a.y+sin(alpha)*a.distance),a.z+cos(g)*arm);
  cam.lookAt(a.x,a.y,a.z);
- stage.fog.near=a.distance+3;stage.fog.far=a.distance+39;
+ stage.fog.near=a.distance+3;stage.fog.far=a.distance+(spellShow?18:39);
  const toggle=get('battleLens'),text=a.follow==null?'临阵视角　F':'回看全阵　F';
  if(toggle&&toggle.textContent!==text)toggle.textContent=text
 }
@@ -115,14 +115,18 @@ function arenaDecor(){
   if(i%3===0)outcrop(stones,x,-.24,z,1.8,1.53,1.4,12);
   plant(x,0,z,1.37+rand()*3.3,choose([0,0,1,1,2,3]))
  }
- flush();stage.add(hills.mesh(surface('stone')),stones.mesh(surface('stone')));
+ flush();const rocks=stones.mesh(surface('stone'));rocks.name='ArenaRocks';
+ stage.add(hills.mesh(surface('stone')),rocks);
  const leaves=sprigs.mesh(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}));leaves.castShadow=false;stage.add(leaves)
 }
 function fieldCommander(id,s){
- let m=ride(id),x=s*(fieldX+2.16);
- m.rotation.y=-s*PI*.5;put(m,x,groundY,0);
+ const scene=fightView,x=s*(fieldX+2.16);
+ const m=put(mountedHero(id),x,groundY,0,scene);
+ m.name='Commander-'+id;
+ m.rotation.y=-s*PI*.5;
+ attachRiderPair(id,m,()=>fightView===scene);
  let f=new Batch();pennant(f,id);
- let flag=put(f.mesh(surface('patina',{fabric:'pennant'})),x+s*.64,groundY,-.33);
+ let flag=put(f.mesh(surface('patina',{fabric:'pennant'})),x+s*1.01,groundY,-.69);
  flag.scale.setScalar(1.83);flag.rotation.y=s<0?PI:0
 }
 function markTile(t){
@@ -131,7 +135,8 @@ function markTile(t){
  m.visible=false;return put(m,bx(t.x),groundY-.003,bz(t.z))
 }
 function makeSquad(a){
- const m=troop(a.f,a.k),scale=(m.rig.beast?1.071:1.08)*(a.k>=5?1.117:a.k===0?.99:1);
+ const m=troop(a.f,a.k),scale=({rank04:.84,rank33:.96,rank35:.953,rank36:.974}[m.rig.unit])??(m.rig.beast?1.071:1.08)*(a.k>=5?1.117:a.k===0?.99:1);
+ m.rig.inFormation=true;
  m.scale.setScalar(scale);m.rotation.y=a.s?-PI*.5:PI*.5;
  const circle=new T.Mesh(new T.RingGeometry(.613/scale,.651/scale,64),new T.MeshBasicMaterial({color:'#fae18d',side:T.DoubleSide,transparent:true,opacity:.91}));
  circle.rotation.x=-PI/2;circle.position.y=.009;circle.raycast=()=>{};m.add(circle);stage.add(m);
@@ -141,6 +146,7 @@ function makeSquad(a){
 function placeRanks(){
  const occupied=[],close=arena.distance<14;
  for(let {o,m,u} of markers){
+  if(!m.visible||m.userData.falling){o.hidden=true;continue}
   const q=m.position,p=project(q.x,q.y+(close?m.userData.labelHeight:.02),q.z);
   if(p[0]<0||p[0]>innerWidth||p[1]<-50||p[1]>innerHeight){o.hidden=true;continue}
   o.hidden=false;
@@ -150,4 +156,77 @@ function placeRanks(){
   for(let i=0;i<5&&occupied.some(([x,y])=>Math.abs(x-p[0])<(close?91:32)&&Math.abs(y-p[1])<21);i++)p[1]+=21;
   occupied.push(p);o.style.transform='translate('+p[0]+'px,'+p[1]+'px) translate(-50%,-50%)'
  }
+}
+
+// Keep the blade tip on the target even when the camera orbits the troops.
+const attackPointers=new Map();
+function attackPointer(kind,angle=0){
+ const key=kind+angle;
+ if(attackPointers.has(key))return attackPointers.get(key);
+ const gold='#ffe28a',red='#bf3020',ivory='#fff7d9';
+ const art={
+  melee:`<path fill="${red}" d="M15 19L6 23 10 28 4 37 14 31 13 26 20 24Z"/>
+   <path fill="${gold}" d="M17 36V25H23V36L20 39Z"/>
+   <path fill="${ivory}" d="M16 26L17 10 20 2 23 10 24 26Z"/>
+   <path fill="#76b5be" stroke="none" d="M20 7L22 12 23 25H20Z"/>
+   <path fill="${gold}" d="M10 22L20 25 30 22 28 28H12Z"/><circle cx="20" cy="26" r="2.5" fill="${red}"/>`,
+  ranged:`<path fill="none" stroke="${ivory}" d="M6 8L32 34"/>
+   <path fill="${gold}" d="M5 6Q36 4 35 35L31 30Q28 12 10 10Z"/>
+   <path d="M6 34L34 6" stroke-width="4"/><path d="M6 34L34 6" stroke="${ivory}"/>
+   <path fill="${red}" d="M12 26L5 28 2 38 12 35 14 28Z"/>
+   <path fill="${ivory}" d="M37 3L32 16 29 11 24 8Z"/>`,
+  blocked:`<circle cx="20" cy="20" r="15" fill="#351316" fill-opacity=".76" stroke="${gold}"/>
+   <circle cx="20" cy="20" r="12" fill="none" stroke="#ff6345" stroke-width="4"/>
+   <path d="M11 11L29 29" stroke="#ff6345" stroke-width="4"/>`,
+  spell:`<path fill="#43e2d6" d="M20 1L25 14 39 20 25 25 20 39 15 25 1 20 15 14Z"/>
+   <circle cx="20" cy="20" r="6" fill="${ivory}" stroke="${gold}"/>`
+ };
+ const icon=`<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40"><g stroke="#25180f" stroke-width="1.6" stroke-linejoin="round" transform="rotate(${angle} 20 20)">${art[kind]}</g></svg>`;
+ const x=kind==='ranged'?37:kind==='melee'?Math.round(20+18*sin(angle*PI/180)):20;
+ const y=kind==='ranged'?3:kind==='melee'?Math.round(20-18*cos(angle*PI/180)):20;
+ const css='url("data:image/svg+xml,'+encodeURIComponent(icon)+'") '+x+' '+y+', '+(kind==='blocked'?'not-allowed':'crosshair');
+ attackPointers.set(key,css);
+ return css
+}
+function enemyPointer(u,spot){
+ if(Bphase==='deploy'||BT.u.s!==BT.player)return 'help';
+ if(spellMode)return attackPointer(G.you===3?'spell':'blocked');
+ if(!spot)return attackPointer('blocked');
+ if(!inMelee(spot,u))return attackPointer('ranged');
+ const [x,y]=project(bx(spot.x),groundY,bz(spot.z)),[X,Y]=project(bx(u.x),groundY,bz(u.z));
+ return attackPointer('melee',Math.round(Math.atan2(X-x,y-Y)*180/PI))
+}
+
+// Measure the pointer against the projected approach directions. Comparing
+// unit vectors keeps a distant diagonal as selectable as a near edge.
+function aimAttack(u,path,pointer){
+ const spots=attackSpots(BT,BT.u,u,path);
+ const aim={spot:spots[0],arrows:[]};
+ if(!pointer||!aim.spot||!inMelee(aim.spot,u))return aim;
+ const [cx,cy]=project(bx(u.x),groundY,bz(u.z));
+ const mx=pointer.clientX-cx,my=pointer.clientY-cy;
+ let best=-Infinity;
+ for(const spot of spots){
+  const [x,y]=project(bx(spot.x),groundY,bz(spot.z));
+  const dx=x-cx,dy=y-cy,len=Math.hypot(dx,dy)||1;
+  const score=(mx*dx+my*dy)/len;
+  if(score>best&&Math.hypot(mx,my)>5){best=score;aim.spot=spot}
+  const k=Math.min(.34,62/len);
+  aim.arrows.push({spot,x:cx+k*dx,y:cy+k*dy,angle:Math.atan2(dy,dx)*180/PI})
+ }
+ return aim
+}
+function drawAttackGuide({spot,arrows}){
+ const guide=get('attackGuide');
+ if(!guide)return;
+ if(!arrows.length){guide.replaceChildren();return}
+ const corners=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,z])=>
+  project(bx(spot.x)+x*spacing*.46,groundY,bz(spot.z)+z*spacing*.46).join(','));
+ const marks=arrows.map(a=>{
+  const selected=a.spot===spot;
+  return `<path transform="translate(${a.x} ${a.y}) rotate(${a.angle}) scale(${selected?1.23:.88})"
+   d="M-7 0L4 -6L2 0L4 6Z" fill="${selected?'#ffcf42':'#fff1cb'}" opacity="${selected?1:.81}" />`
+ });
+ guide.innerHTML=`<polygon points="${corners.join(' ')}" fill="#ffb222" fill-opacity=".34" stroke-width="4"/>
+ <polygon points="${corners.join(' ')}" fill="none" stroke="#ffe084" stroke-width="2.4"/>${marks.join('')}`
 }
